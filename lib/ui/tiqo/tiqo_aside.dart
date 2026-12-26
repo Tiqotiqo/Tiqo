@@ -46,7 +46,7 @@ String setAside(TiqoAside a) {
       final at = DateTime.now().add(const Duration(minutes: awayMinutes));
       s.setSetting('mascotAway', at.toIso8601String());
       final h = DateFormat.Hm(Lang.code).format(at);
-      return wide ? tr('Tiqo is back at $h. Sooner, right-click the one at the top left.', 'Tiqo vuelve a las $h. Antes, con clic derecho en el de arriba a la izquierda.') : tr('Tiqo is back at $h.', 'Tiqo vuelve a las $h.');
+      return wide ? tr('Tiqo is back at $h. Sooner, right-click the one at the top left.', 'Tiqo vuelve a las $h. Antes, con clic derecho en el de arriba a la izquierda.') : tr('Tiqo is back at $h. Sooner, tell him "come back now".', 'Tiqo vuelve a las $h. Antes, dile «vuelve ya» en su chat.');
     case TiqoAside.hide:
       s.setSetting('mascotAway', null);
       s.setSetting(wide ? 'mascotWalk' : 'mascot', false);
@@ -61,6 +61,16 @@ String setAside(TiqoAside a) {
       s.setSetting('mascotWalk', true);
       return tr('Here I am again.', 'Aquí estoy otra vez.');
   }
+}
+
+String asideShort(TiqoAside a) {
+  final wide = Nav.instance.wide, at = tiqoAway;
+  return switch (a) {
+    TiqoAside.away => at == null ? '' : tr('Tiqo is back at ${DateFormat.Hm(Lang.code).format(at)}', 'Tiqo vuelve a las ${DateFormat.Hm(Lang.code).format(at)}'),
+    TiqoAside.hide => wide ? tr('Hidden. Right-click top left to return', 'Oculto. Clic derecho arriba y vuelve') : tr('Back from Settings, Appearance', 'Vuelve desde Ajustes, Apariencia'),
+    TiqoAside.reading => AppState.instance.setting('mascotReading', false) ? tr('Away while you read', 'Se quita mientras lees') : tr('He stays while you read', 'Se queda mientras lees'),
+    TiqoAside.back => tr('Here I am again', 'Aquí estoy otra vez'),
+  };
 }
 
 const _keys = ['mascotAway', 'mascot', 'mascotWalk', 'mascotReading'];
@@ -87,7 +97,9 @@ Future<void> tiqoAsideMenu(BuildContext context, Offset at) async {
     ],
   ]);
   if (a == null) return;
-  final undo = asideUndo(), said = setAside(a);
+  final undo = asideUndo();
+  setAside(a);
+  final said = asideShort(a);
   final c = Nav.instance.navigatorKey.currentContext;
   if (c != null && c.mounted) toast(c, said, onUndo: a == TiqoAside.back ? null : undo);
 }

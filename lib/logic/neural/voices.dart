@@ -24,7 +24,7 @@ class VoiceOffer {
   int get size => model.size + config.size;
 }
 
-final voiceOffers = [
+List<VoiceOffer> get voiceOffers => [
   VoiceOffer(
     id: 'sharvard',
     lang: 'es',

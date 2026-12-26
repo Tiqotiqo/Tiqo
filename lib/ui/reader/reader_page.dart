@@ -105,7 +105,7 @@ class ReaderPage extends StatefulWidget {
 
 class _ReaderPageState extends State<ReaderPage> with SingleTickerProviderStateMixin {
   final _ctl = ReaderCtl();
-  final _focus = FocusNode();
+  final _focus = FocusScopeNode();
   final _bar = GlobalKey();
   late var _prefs = ReaderPrefs.of(b);
   late final List<ReadMark> _marks = marksOf(b);
@@ -369,8 +369,13 @@ class _ReaderPageState extends State<ReaderPage> with SingleTickerProviderStateM
     near ? _show(true, stay: true) : _hideSoon(900);
   }
 
+  String? get _hereExact {
+    final at = _ctl.now.value?.place, s = _sheets;
+    return at != null && s != null && _prefs.scroll && s.at(at).$1 == s.at(b.place).$1 ? b.place : at;
+  }
+
   void _jump(String place) {
-    final from = _ctl.now.value?.place;
+    final from = _hereExact;
     _ctl.port?.go(place);
     if (from != null && from != place) {
       setState(() => _back = from);
@@ -382,7 +387,7 @@ class _ReaderPageState extends State<ReaderPage> with SingleTickerProviderStateM
   }
 
   void _goTo(String place, {int? length}) {
-    final from = _ctl.now.value?.place;
+    final from = _hereExact;
     final e = _epub;
     if (e != null && length != null) {
       final p = readPlace(place)!;
@@ -984,8 +989,8 @@ class _ReaderPageState extends State<ReaderPage> with SingleTickerProviderStateM
     final insets = EdgeInsets.fromLTRB(phone ? Sp.xl : Sp.x3, safe.top + (phone ? 44 : 72), phone ? Sp.xl : Sp.x3, safe.bottom + (phone ? 48 : 68));
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: (skin.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(statusBarColor: Colors.transparent, systemNavigationBarColor: Colors.transparent),
-      child: Focus(
-        focusNode: _focus,
+      child: FocusScope(
+        node: _focus,
         autofocus: true,
         onKeyEvent: _key,
         child: RepaintBoundary(

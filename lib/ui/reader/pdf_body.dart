@@ -125,11 +125,7 @@ class _PdfBodyState extends State<PdfBody> implements ReaderPort {
   double get _eye => widget.insets.top + (_pdf.viewSize.height - widget.insets.top) / 3;
 
   void _ready() {
-    if (_down > 0) {
-      final r = _pdf.layout.pageLayouts[_page - 1], z = _pdf.currentZoom;
-      final y = r.top + r.height * _down + (_pdf.viewSize.height / 2 - _eye) / z;
-      _pdf.goTo(_pdf.calcMatrixFor(Offset(_pdf.centerPosition.dx, y), zoom: z), duration: Duration.zero);
-    }
+    _slideTo(_page, Duration.zero, _down);
     _placed = true;
     _pdf.addListener(_moved);
     _seen(ReadMove.still);
@@ -155,6 +151,7 @@ class _PdfBodyState extends State<PdfBody> implements ReaderPort {
     void tell(ReadMove m) => widget.ctl.now.value = widget.source.now(p, p, widget.outline, text: _text, move: m);
     _text = '';
     tell(move);
+    if (move != ReadMove.still) _moved();
     try {
       final t = await widget.source.textOf(p);
       if (!mounted || ask != _ask) return;
@@ -180,11 +177,11 @@ class _PdfBodyState extends State<PdfBody> implements ReaderPort {
   @override
   void go(String place, {int? to, bool light = false}) {
     if (!_pdf.isReady) return;
-    final p = readSheet(place).$1;
+    final (p, down) = readSheet(place);
     if (p < 1) return;
     _next = ReadMove.jump;
     final page = p.clamp(1, _count);
-    _slideTo(page, reduceMotion || (page - _page).abs() > 3 ? Duration.zero : Mo.panel);
+    _slideTo(page, reduceMotion || (page - _page).abs() > 3 ? Duration.zero : Mo.panel, down);
     if (page == _page) {
       _next = ReadMove.turn;
       _seen(ReadMove.jump);
@@ -192,9 +189,9 @@ class _PdfBodyState extends State<PdfBody> implements ReaderPort {
     if (light && place.contains(':')) _light(page, int.tryParse(place.split(':').last) ?? 0, to ?? 1);
   }
 
-  void _slideTo(int page, Duration d) {
+  void _slideTo(int page, Duration d, [double down = 0]) {
     final r = _pdf.layout.pageLayouts[page - 1], z = _pdf.currentZoom;
-    final y = r.top - (widget.insets.top - 8) / z + _pdf.viewSize.height / 2 / z;
+    final y = down > 0 ? r.top + r.height * down + (_pdf.viewSize.height / 2 - _eye) / z : r.top - (widget.insets.top - 8) / z + _pdf.viewSize.height / 2 / z;
     _pdf.goTo(_pdf.calcMatrixFor(Offset(_pdf.centerPosition.dx.clamp(r.left, r.right), y), zoom: z), duration: d);
   }
 
@@ -314,7 +311,7 @@ class _PdfBodyState extends State<PdfBody> implements ReaderPort {
           _seen(move);
         },
         onGeneralTap: (_, _, d) => _tap(d),
-        textSelectionParams: PdfTextSelectionParams(onTextSelectionChange: _picked, showContextMenuAutomatically: false),
+        textSelectionParams: PdfTextSelectionParams(enableSelectionHandles: touchUI(context) ? true : null, onTextSelectionChange: _picked, showContextMenuAutomatically: false),
         buildContextMenu: (_, _) => null,
         pagePaintCallbacks: [(c, r, p) => paintSheetMarks(c, r, p, widget.marks, _lit, widget.prefs)],
         linkHandlerParams: PdfLinkHandlerParams(

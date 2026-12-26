@@ -23,6 +23,8 @@ final _chat = <(RegExp, String Function())>[
 
 final _mood = RegExp(r"\b(estoy|estas|soy|eres|me siento|me aburro|me gusta|me encanta|me cae|ha sido|he tenido|fue un|sera un|creo que|pienso que|hace (frio|calor|sol|bueno|malo)|esta lloviendo|jaj\w*|haha\w*|lol|i am|i'm|i feel|it was|it is|it's|you are|you're|i think|i love|i like|i hate|will be)\b|^(ok|vale|bueno|genial|perfecto|si|no|claro|nada|ya|adios|hasta (luego|manana|pronto)|cool|nice|great|sure|yes|bye|see you\w*)( tiqo)?$");
 
+final _telling = RegExp(r"\b(ayer|anoche|anteayer|fui|fue|fuimos|tuve|tuvimos|hice|hicimos|he \w+o|hemos \w+o|no (tengo|puedo|quiero|me|se)|tengo (sueno|hambre|frio|calor|miedo|ganas)|llueve|nieva|llovera|nevara|me duele|te quiero|odio|gracias|que (calor|frio|sueno|bien|mal|rollo|asco|risa|dia)|yesterday|last night|i (went|had|did|was|got|don't|can't|won't)|thanks|thank you|it (rains|snows)|raining|snowing)\b");
+
 final _brain = RegExp(r"^(por favor |please )?(explica\w*|resum(e|eme|elo|ela)|traduce\w*|describe\w*|compara\w*|resuelve\w*|calcula\w*|inventa\w*|imagina\w*|redacta\w*|escribe\w*|corrige\w*|define\w*|genera\w*|hazme|dame|dime|cuentame|recomienda\w*|sugiere\w*|aconseja\w*|ayudame|organiza(me)?|planifica(me)?|explain|summari[sz]e|translate|describe|compare|solve|calculate|invent|imagine|write (me|a|an)|draft (me|a|an)|define|generate|give me|tell me|recommend|suggest|help me)\b");
 
 final _lead = RegExp(r"^(recuerdame|recordarme|apunta(me|r)?|anota(me|r)?|anade(me)?|agrega(me)?|nueva tarea|tarea|no olvid\w+|que no se me olvide|acordarme|tengo que|tenemos que|hay que|debo|(quiero|necesito|deberia|falta) (?!hablar|charlar)[a-z]+(ar|er|ir)|remind me|note down|jot down|add|new task|todo|remember to|don't forget|i (have|need|want|should|must)|need to|got to|gotta)\b");
@@ -40,7 +42,7 @@ bool clearTask(String raw, ParsedTask p) {
   if (_chat.any((c) => c.$1.hasMatch(q))) return false;
   if (_lead.hasMatch(q)) return p.title.trim().isNotEmpty;
   if (_mood.hasMatch(q) || _brain.hasMatch(q)) return false;
-  return _verb(first) || p.tokens.isNotEmpty || _thing.hasMatch(q);
+  return _verb(first) || !_telling.hasMatch(q) && (p.tokens.isNotEmpty || _thing.hasMatch(q));
 }
 
 String _short(String s) => s.length > 60 ? '${s.substring(0, 58)}…' : s;
@@ -144,7 +146,7 @@ TiqoAnswer? tiqoUnsure(String raw, {DateTime? at}) {
   if (_brain.hasMatch(q)) {
     return TiqoAnswer(tr('That takes an AI, and there is none connected yet. On my own I handle your things.', 'Para eso hace falta una IA, y aún no hay ninguna conectada. Yo solo me apaño con tus cosas.'), connect: true, tries: tries, addInstead: true, mood: TiqoMood.look);
   }
-  if (_mood.hasMatch(q)) {
+  if (_mood.hasMatch(q) || _telling.hasMatch(q)) {
     return TiqoAnswer(tr('I\'m listening, but with no AI connected I can\'t keep a conversation going. If you want to move on with something, I\'m your tick.', 'Te escucho, pero sin una IA conectada no sé seguirte la conversación. Si quieres avanzar con algo, soy tu tic.'), connect: true, tries: tries, mood: TiqoMood.talk);
   }
   return TiqoAnswer(tr('I didn\'t quite get "${_short(raw.trim())}". Is it something to do? I\'ll add it if you say so.', 'No he entendido bien «${_short(raw.trim())}». ¿Es algo que hacer? Si me dices que sí, lo apunto.'), addInstead: true, mood: TiqoMood.look);

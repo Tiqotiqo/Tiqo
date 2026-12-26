@@ -11,6 +11,7 @@ class ImageElementCache {
   final Map<String, ui.Image> _cache = {};
   final Set<String> _decoding = {};
   final List<String> _lruOrder = [];
+  bool _closed = false;
 
   ImageElementCache({this.maxSize = 50});
 
@@ -62,6 +63,11 @@ class ImageElementCache {
       final codec = await ui.instantiateImageCodec(file.bytes);
       final frame = await codec.getNextFrame();
       final image = frame.image;
+      codec.dispose();
+      if (_closed) {
+        image.dispose();
+        return;
+      }
 
       _cache[fileId] = image;
       _lruOrder.add(fileId);
@@ -87,6 +93,8 @@ class ImageElementCache {
 
   /// Disposes all cached images and resets state.
   void dispose() {
+    _closed = true;
+    onImageDecoded = null;
     for (final image in _cache.values) {
       image.dispose();
     }

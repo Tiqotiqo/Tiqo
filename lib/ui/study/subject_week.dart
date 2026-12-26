@@ -81,7 +81,7 @@ class _SubjectWeekState extends State<_SubjectWeek> {
 
   @override
   Widget build(BuildContext context) {
-    final today = dateOnly(DateTime.now()), monday = addDays(today, -(today.weekday - 1));
+    final today = dateOnly(DateTime.now()), first = weekStartOf(today);
     return LayoutBuilder(builder: (context, box) {
       final phone = box.maxWidth < 600, pad = _listPad(context);
       return _Box(
@@ -91,7 +91,7 @@ class _SubjectWeekState extends State<_SubjectWeek> {
             child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               for (var d = 0; d < 7; d++) ...[
                 if (d > 0) const SizedBox(width: Sp.xs),
-                Expanded(child: _cell(addDays(monday, d), today, phone, _rowR(context))),
+                Expanded(child: _cell(addDays(first, d), today, phone, _rowR(context))),
               ],
             ]),
           ),
@@ -108,10 +108,10 @@ class _SubjectWeekState extends State<_SubjectWeek> {
 
   Widget _cell(DateTime date, DateTime today, bool phone, double r) {
     final c = widget.color, d = date.weekday, isToday = date == today, picked = date == _day;
-    final slots = _slots(date), exams = _exams(date), tasks = _tasks(date).where((t) => t.isOpen).length;
+    final slots = _slots(date), exams = _exams(date), tasks = _tasks(date).where((t) => t.isOpen).length, added = _added(date).length;
     final mins = s.log[dayKey(date)] ?? 0, dots = (mins / 10).ceil();
     const fig = [FontFeature.tabularFigures()];
-    final tip = [if (mins > 0) studyTime(mins), for (final x in slots) '${_clock(x.start)} – ${_clock(x.end)}', for (final e in exams) e.title].join(' · ');
+    final tip = [if (mins > 0) studyTime(mins), for (final x in slots) '${_clock(x.start)} – ${_clock(x.end)}', for (final e in exams) e.title, if (added > 0) tr('$added added', added == 1 ? '1 cosa añadida' : '$added cosas añadidas')].join(' · ');
     return Tooltip(
       message: tip.isEmpty ? tr('See or add something', 'Ver o añadir algo') : tip,
       waitDuration: const Duration(milliseconds: 400),
@@ -148,6 +148,7 @@ class _SubjectWeekState extends State<_SubjectWeek> {
                 for (final e in exams) _tag(Exam.label(e.kind), C.text, C.onPrimary, phone),
                 for (final x in slots) _tag(_clock(x.start), Color.alphaBlend(c.withValues(alpha: .26), C.s4), C.text, phone),
                 if (tasks > 0) _tag(phone ? '$tasks' : (tasks == 1 ? tr('1 task', '1 tarea') : tr('$tasks tasks', '$tasks tareas')), C.fill, C.text2, phone),
+                if (added > 0) _tag(phone ? '+$added' : tr('$added added', added == 1 ? '1 añadido' : '$added añadidos'), Colors.transparent, C.faint, phone),
               ]),
             ),
             const SizedBox(height: Sp.md),

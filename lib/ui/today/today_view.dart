@@ -263,7 +263,7 @@ class _TodayViewState extends State<TodayView> with SingleTickerProviderStateMix
     final listBlock = EdgeFade(
       child: ListView(shrinkWrap: nav.wide, padding: EdgeInsets.fromLTRB(side, Sp.lg, side, nav.wide ? Sp.xl : 120), children: [
         if (s.setting('todaySummary', true)) ...[
-          _Summary(day: _day, open: open.where((t) => t.isOpen).toList(), overdue: overdue.where((t) => t.isOpen).toList(), done: dayTasks.where((t) => !t.isOpen).toList(), habits: habits),
+          HoldHeight(key: ValueKey(('frase', _day)), child: _Summary(day: _day, open: open.where((t) => t.isOpen).toList(), overdue: overdue.where((t) => t.isOpen).toList(), done: dayTasks.where((t) => !t.isOpen).toList(), habits: habits)),
           const SizedBox(height: Sp.md),
         ],
         if (isToday && s.setting('startCard', true) && (open.isNotEmpty || overdue.isNotEmpty || done.isEmpty)) ...[
@@ -474,8 +474,8 @@ class _Hours extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(h > 0 ? tr('Your day by the hour · $h h free', 'Tu día por horas · $h h libres') : tr('Your day by the hour', 'Tu día por horas'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text)),
                 const SizedBox(height: 2),
-                Text(tr('What goes when. Drag a task here to give it a time.', 'Qué toca a cada hora. Arrastra aquí una tarea para ponerle hora.'),
-                    maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
+                Text(tr('Drop a task here to give it a time, or drag over a gap to book it.', 'Suelta aquí una tarea para ponerle hora o arrastra sobre un hueco para reservarlo.'),
+                    maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.faint)),
               ]),
             ),
             IconBtn(Ic.magic, tip: tr('Fit tasks into free slots', 'Colocar tareas en huecos libres'), iconSize: 16, onTap: () {

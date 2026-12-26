@@ -146,7 +146,7 @@ class ChatComposer extends StatelessWidget {
 
   Future<void> _add(BuildContext context, List<(String, Future<Uint8List?> Function())> list) async {
     final bad = await draft.add(list);
-    if (bad.isNotEmpty && context.mounted) toast(context, bad.first);
+    if (bad.isNotEmpty && context.mounted) toast(context, bad.first, bad: true);
     focus.requestFocus();
   }
 

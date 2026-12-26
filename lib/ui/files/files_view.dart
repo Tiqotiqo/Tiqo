@@ -14,6 +14,7 @@ import '../../app/back_layer.dart';
 import '../../app/icons.dart';
 import '../../app/native/win_native.dart';
 import '../../app/nav.dart';
+import '../../app/nav_place.dart';
 import '../../data/app_state.dart';
 import '../../data/vault.dart';
 import '../common.dart';
@@ -57,7 +58,23 @@ class FilesView extends StatefulWidget {
   State<FilesView> createState() => _FilesViewState();
 }
 
-class _FilesViewState extends State<FilesView> {
+class _FilesViewState extends State<FilesView> with KeepsPlace {
+  @override
+  Dest get section => Dest.files;
+  @override
+  Object? readPlace() => (_bytes == null ? null : _path, _kind, _find.text);
+  @override
+  void restorePlace(Object place) {
+    if (place case (final String? path, final String kind, final String find)) {
+      _kind = kind;
+      _find.text = find;
+      if (path == null) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && FilesNav.open == null) _reopen({'name': path.split(RegExp(r'[\\/]')).last, 'path': path});
+      });
+    }
+  }
+
   String? _name;
   String? _path;
   Uint8List? _bytes;
@@ -97,7 +114,7 @@ class _FilesViewState extends State<FilesView> {
       if (f == null || !mounted) return;
       final path = isDesktop ? f.path : null, b = f.bytes ?? (path == null ? null : await _load(path));
       if (!mounted) return;
-      if (b == null) return toast(context, tr('Couldn\'t open it', 'No se pudo abrir'));
+      if (b == null) return toast(context, tr('Couldn\'t open it', 'No se pudo abrir'), bad: true);
       Vault.instance.openedFile(f.name, path, f.size);
       setState(() {
         _name = f.name;
@@ -106,7 +123,7 @@ class _FilesViewState extends State<FilesView> {
         _size = f.size;
       });
     } catch (e) {
-      if (mounted) toast(context, tr('Couldn\'t open: $e', 'No se pudo abrir: $e'));
+      if (mounted) toast(context, tr('Couldn\'t open: $e', 'No se pudo abrir: $e'), bad: true);
     }
   }
 
@@ -334,7 +351,7 @@ class _FilesViewState extends State<FilesView> {
       }
     }
     if (!mounted) return;
-    if (got.isEmpty) return toast(context, tr('Couldn\'t read that. Drop files, not folders.', 'No se ha podido leer. Suelta archivos, no carpetas.'));
+    if (got.isEmpty) return toast(context, tr('Couldn\'t read that. Drop files, not folders.', 'No se ha podido leer. Suelta archivos, no carpetas.'), bad: true);
     if (got.length == 1) await _reopen(got.first);
   }
 
@@ -541,6 +558,8 @@ class FileViewer extends StatefulWidget {
 class _FileViewerState extends State<FileViewer> {
   final _pdf = PdfViewerController();
   PdfTextSearcher? _search;
+  final _keys = FocusNode(debugLabel: 'file');
+  bool _badPicture = false;
   final _imgCtl = TransformationController();
   final _query = TextEditingController();
   PdfDocument? _doc;
@@ -590,6 +609,13 @@ class _FileViewerState extends State<FileViewer> {
 
   Widget _damaged(BuildContext _) => _none(tr('This file seems damaged', 'Este archivo parece dañado'), tr('Its own app may manage to open it.', 'Quizá su programa sí consiga abrirlo.'));
 
+  Widget _noPicture(BuildContext c) {
+    if (!_badPicture) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => mounted && !_badPicture ? setState(() => _badPicture = true) : null);
+    }
+    return _damaged(c);
+  }
+
   Future<String?> _askPass() async {
     if (!mounted) return null;
     final p = await askText(context, _asked ? tr('That\'s not it. Try again', 'No es esa. Prueba otra vez') : tr('This PDF has a password', 'Este PDF tiene contraseña'), hint: tr('Password', 'Contraseña'), ok: tr('Open', 'Abrir'));
@@ -608,7 +634,7 @@ class _FileViewerState extends State<FileViewer> {
       final r = await FilePicker.platform.saveFile(fileName: '$base (${tr('marked', 'marcado')}).pdf', bytes: out);
       if (r != null && mounted) toast(context, tr('Copy with marks saved', 'Copia con marcas guardada'));
     } catch (_) {
-      if (mounted) toast(context, tr('Couldn\'t save the copy', 'No se pudo guardar la copia'));
+      if (mounted) toast(context, tr('Couldn\'t save the copy', 'No se pudo guardar la copia'), bad: true);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -643,12 +669,15 @@ class _FileViewerState extends State<FileViewer> {
   Future<void> _ask() async {
     final (f, bad) = await readForTiqo(widget.name, _now);
     if (!mounted) return;
-    f == null ? toast(context, bad!) : await askTiqo(context, files: [f]);
+    f == null ? toast(context, bad!, bad: true) : await askTiqo(context, files: [f]);
   }
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && FocusManager.instance.primaryFocus?.context?.widget is! EditableText) (_ink?.focus ?? _keys).requestFocus();
+    });
     _pdf.addListener(_changed);
     _imgCtl.addListener(_changed);
     if (_isPdf) {
@@ -662,6 +691,7 @@ class _FileViewerState extends State<FileViewer> {
 
   @override
   void dispose() {
+    _keys.dispose();
     TiqoContext.hide(this);
     _search?.removeListener(_changed);
     _search?.dispose();
@@ -702,7 +732,7 @@ class _FileViewerState extends State<FileViewer> {
   Widget build(BuildContext context) {
     final (icon, color) = fileKind(widget.name);
     final e = fileExt(widget.name);
-    final zoomable = !_heavyFile && (_isPdf || imgExts.contains(e) || rareImages.contains(e));
+    final zoomable = !_heavyFile && !_badPicture && (_isPdf || imgExts.contains(e) || rareImages.contains(e));
     final pages = _isPdf && _pdf.isReady ? _pdf.pageCount : 0;
     final narrow = MediaQuery.sizeOf(context).width < 600;
     return CallbackShortcuts(
@@ -722,7 +752,7 @@ class _FileViewerState extends State<FileViewer> {
       },
       child: Focus(
         autofocus: true,
-        focusNode: _ink?.focus,
+        focusNode: _ink?.focus ?? _keys,
         onKeyEvent: _ink == null ? null : (_, e) => _ink!.key(e),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
@@ -893,7 +923,7 @@ class _FileViewerState extends State<FileViewer> {
     if (_heavyFile) return _none(tr('Too big to show here', 'Demasiado grande para verlo aquí'), tr('Opening it here would slow everything down.', 'Abrirlo aquí lo pondría todo lento.'));
     if (widget.bytes.isEmpty) return _none(tr('This file is empty', 'Este archivo está vacío'), tr('It has nothing inside yet.', 'Todavía no tiene nada dentro.'));
     if (_isPdf) return _pdfBody();
-    if (imgExts.contains(e) || rareImages.contains(e)) return PictureFile(name: widget.name, bytes: widget.bytes, zoom: _imgCtl, onBroken: _damaged);
+    if (imgExts.contains(e) || rareImages.contains(e)) return PictureFile(name: widget.name, bytes: widget.bytes, zoom: _imgCtl, onBroken: _noPicture);
     if (peekExts.contains(e)) return FilePeek(name: widget.name, bytes: widget.bytes, path: widget.path, onSave: _saveCopy, onOpen: (n, b) => openBytes(context, n, b));
     if (audioExts.contains(e)) return SoundFile(name: widget.name, bytes: widget.bytes, path: widget.path, onBroken: _damaged);
     if (bookExts.contains(e) && destOn(Dest.library)) {
@@ -947,6 +977,7 @@ class _FileViewerState extends State<FileViewer> {
         pageDropShadow: BoxShadow(color: C.light ? const Color(0x2E111118) : const Color(0x59000000), blurRadius: 24, offset: Offset(0, 8), spreadRadius: -4),
         errorBannerBuilder: (_, e, _, _) => e is PdfPasswordException ? _none(tr('It has a password', 'Tiene contraseña'), tr('Go back and open it again to write it.', 'Vuelve atrás y ábrelo otra vez para escribirla.')) : _damaged(context),
         loadingBannerBuilder: (_, _, _) => const Center(child: BlockLoader.page()),
+        textSelectionParams: PdfTextSelectionParams(enableSelectionHandles: touchUI(context) ? true : null),
         pagePaintCallbacks: [
           (c, r, p) => _search?.pageTextMatchPaintCallback(c, r, p),
           (c, r, p) => paintMarks(c, r, p.pageNumber, p.height, _marks, hide: _ink!.draft?.id),

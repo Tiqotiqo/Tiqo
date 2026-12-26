@@ -266,7 +266,7 @@ Future<String?> insertImage(BuildContext context) async {
     final name = f.name.replaceAll(RegExp(r'\.[^.]+$'), '').replaceAll(RegExp(r'[\[\]|]'), '');
     return '![$name|480](tiqo-img:${Uri.encodeComponent(key)})';
   } catch (e) {
-    if (context.mounted) toast(context, tr('Couldn\'t add the image: $e', 'No se pudo añadir la imagen: $e'));
+    if (context.mounted) toast(context, tr('Couldn\'t add the image: $e', 'No se pudo añadir la imagen: $e'), bad: true);
     return null;
   }
 }

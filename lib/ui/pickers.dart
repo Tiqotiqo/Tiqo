@@ -1,3 +1,5 @@
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -336,6 +338,16 @@ Future<int?> pickLengthSq({required BuildContext context, int? initial, String? 
 
 String _two(int i) => i.toString().padLeft(2, '0');
 
+class _WheelDrag extends ScrollBehavior {
+  const _WheelDrag();
+  @override
+  Set<PointerDeviceKind> get dragDevices => PointerDeviceKind.values.toSet();
+  @override
+  Widget buildScrollbar(BuildContext context, Widget child, ScrollableDetails details) => child;
+  @override
+  Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) => child;
+}
+
 class _PairBody extends StatefulWidget {
   const _PairBody({required this.title, required this.help, required this.big, required this.small, required this.bigs, required this.bigLabel, required this.smallLabel, required this.quick, required this.onDone, this.between, this.halves = false, this.startSmall = false, this.ok});
   final String title, help;
@@ -507,6 +519,7 @@ class _PairBodyState extends State<_PairBody> {
                 diameterRatio: 1.6,
                 perspective: .004,
                 physics: const FixedExtentScrollPhysics(),
+                scrollBehavior: const _WheelDrag(),
                 onSelectedItemChanged: (i) {
                   if (_turns.containsKey(c)) return;
                   HapticFeedback.selectionClick();
@@ -515,8 +528,10 @@ class _PairBodyState extends State<_PairBody> {
                 childDelegate: ListWheelChildBuilderDelegate(
                   builder: (_, i) {
                     final here = i % count == (hours ? _h : _m);
-                    return Center(
-                      child: Text(label(i % count), maxLines: 1, softWrap: false, style: TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w600, color: here ? C.text : C.faint, fontFeatures: const [FontFeature.tabularFigures()])),
+                    return GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => hours ? _set(h: i % count) : _set(m: i % count),
+                      child: Center(child: Text(label(i % count), maxLines: 1, softWrap: false, style: TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w600, color: here ? C.text : C.faint, fontFeatures: const [FontFeature.tabularFigures()]))),
                     );
                   },
                 ),

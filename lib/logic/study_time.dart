@@ -1,4 +1,5 @@
 import '../data/models.dart';
+import '../data/vault.dart' show Subject;
 
 ({int hour, int weekday})? studyHabit(Iterable<FocusSession> sessions) {
   final hours = List.filled(24, 0.0), days = List.filled(8, 0.0);
@@ -17,6 +18,13 @@ import '../data/models.dart';
   if (n < 5 || seen.length < 4) return null;
   int top(List<double> l) => l.indexOf(l.reduce((a, b) => a > b ? a : b));
   return (hour: top(hours), weekday: top(days));
+}
+
+DateTime weekStartOf(DateTime now) => addDays(dateOnly(now), -((now.weekday - Habit.weekStart) % 7));
+
+int studiedThisWeek(Subject s, DateTime now) {
+  final from = weekStartOf(now);
+  return [for (var i = 0; i < 7; i++) s.log[dayKey(addDays(from, i))] ?? 0].fold(0, (a, b) => a + b);
 }
 
 typedef StudySpan = ({double from, double to, FocusSession session});

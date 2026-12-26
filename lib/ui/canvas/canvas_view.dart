@@ -82,7 +82,7 @@ class _CanvasViewState extends State<CanvasView> with OpensInside {
         n++;
       } catch (_) {}
     }
-    if (mounted) toast(context, n == 0 ? tr('Couldn\'t read any drawing', 'No se pudo leer ningún dibujo') : '$n ${n == 1 ? tr('drawing imported', 'dibujo importado') : tr('drawings imported', 'dibujos importados')}');
+    if (mounted) toast(context, n == 0 ? tr('Couldn\'t read any drawing', 'No se pudo leer ningún dibujo') : '$n ${n == 1 ? tr('drawing imported', 'dibujo importado') : tr('drawings imported', 'dibujos importados')}', bad: n == 0);
   }
 
   Future<void> _export(Sketch s) async {
@@ -317,7 +317,7 @@ class _CanvasViewState extends State<CanvasView> with OpensInside {
                         if (i < 0) return NewTile(label: tr('New sketch', 'Nuevo lienzo'), onTap: _new);
                         if (i < n) {
                           final f = cards[i];
-                          return SketchFolder(key: ValueKey('f$f'), name: f, inside: within(f), thumb: _Thumb.new, onTap: () => _in(f), onMenu: (at) => _folderMenu(f, at));
+                          return SketchFolder(key: ValueKey('f$f'), name: f, inside: within(f), thumb: (s) => _Thumb(s), onTap: () => _in(f), onMenu: (at) => _folderMenu(f, at));
                         }
                         final s = list[i - n];
                         return SketchDrag(
@@ -371,8 +371,9 @@ class _SortBtn extends StatelessWidget {
 }
 
 class _Thumb extends StatelessWidget {
-  const _Thumb(this.s);
+  const _Thumb(this.s, {this.pad = 10});
   final Sketch s;
+  final double pad;
 
   @override
   Widget build(BuildContext context) {
@@ -380,7 +381,7 @@ class _Thumb extends StatelessWidget {
       final sheet = ColoredBox(
         color: sheetColor(s),
         child: Padding(
-          padding: const EdgeInsets.all(10),
+          padding: EdgeInsets.all(pad),
           child: Image.memory(b64Bytes(s.thumb!), cacheWidth: 512, fit: BoxFit.contain, gaplessPlayback: true, filterQuality: FilterQuality.medium),
         ),
       );
@@ -578,7 +579,7 @@ class _SketchRow extends StatelessWidget {
               height: 44,
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(R.xs),
-                child: RepaintBoundary(child: _Thumb(s)),
+                child: RepaintBoundary(child: _Thumb(s, pad: 3)),
               ),
             ),
             const SizedBox(width: Sp.md + 2),

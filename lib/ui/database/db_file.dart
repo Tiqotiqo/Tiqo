@@ -51,7 +51,7 @@ Future<Map<String, Object?>?> chooseFile(BuildContext context) async {
     Vault.instance.setBlob(k, base64Encode(b));
     return fileCell(f.name, size: b.length, blob: k);
   } catch (e) {
-    if (context.mounted) toast(context, tr('Couldn\'t open: $e', 'No se pudo abrir: $e'));
+    if (context.mounted) toast(context, tr('Couldn\'t open: $e', 'No se pudo abrir: $e'), bad: true);
     return null;
   }
 }

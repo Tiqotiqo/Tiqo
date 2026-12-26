@@ -6,6 +6,7 @@ import '../data/models.dart';
 import '../data/vault.dart';
 import 'epub.dart' show foldText;
 import 'flashcards.dart';
+import 'study_time.dart';
 
 enum StudyKind { cards, topic, focus }
 
@@ -81,7 +82,7 @@ List<StudyPick> studyPicks(Iterable<Subject> subjects, List<DeckCard> today, Dat
       out.add(StudyPick(kind: StudyKind.topic, subject: s, topic: open.first, score: 30 - open.first.status * 4.0, why: open.first.status == 0 ? tr('It is the next topic you haven\'t seen.', 'Es el siguiente tema que tienes sin ver.') : tr('It is the least solid topic of ${s.name}.', 'Es el tema más flojo de ${s.name}.')));
     }
     final week = [for (var i = 0; i < 7; i++) s.log[dayKey(addDays(now, -i))] ?? 0].fold<int>(0, (a, b) => a + b);
-    out.add(StudyPick(kind: StudyKind.focus, subject: s, score: 12 - min(10, week / 30), why: week == 0 ? tr('You haven\'t touched it this week.', 'Esta semana no la has tocado.') : tr('A good moment to keep going with it.', 'Buen momento para seguir con ella.')));
+    out.add(StudyPick(kind: StudyKind.focus, subject: s, score: 12 - min(10, week / 30), why: studiedThisWeek(s, now) == 0 ? tr('You haven\'t touched it this week.', 'Esta semana no la has tocado.') : tr('A good moment to keep going with it.', 'Buen momento para seguir con ella.')));
   }
   return out..sort((a, b) => b.score.compareTo(a.score));
 }

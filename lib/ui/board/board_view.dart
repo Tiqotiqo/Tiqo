@@ -657,7 +657,7 @@ class _BoardEditorState extends State<BoardEditor> with SingleTickerProviderStat
       final r = await FilePicker.platform.saveFile(fileName: '$name.$ext', bytes: out);
       if (r != null && mounted) toast(context, tr('Canvas exported', 'Tablero exportado'));
     } catch (_) {
-      if (mounted) toast(context, tr('Couldn\'t export', 'No se pudo exportar'));
+      if (mounted) toast(context, tr('Couldn\'t export', 'No se pudo exportar'), bad: true);
     } finally {
       if (mounted) {
         setState(() {

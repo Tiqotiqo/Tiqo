@@ -11,6 +11,7 @@ import '../../app/back_layer.dart';
 import '../../app/icons.dart';
 import '../../app/lang.dart';
 import '../../app/nav.dart';
+import '../../app/nav_place.dart';
 import '../../app/wallpaper.dart';
 import '../../data/app_state.dart';
 import '../../data/vault.dart';
@@ -62,7 +63,21 @@ enum _Face { chat, list, config, projects, project }
 
 const _col = 720.0;
 
-class _AiViewState extends State<AiView> {
+class _AiViewState extends State<AiView> with KeepsPlace {
+  @override
+  Dest get section => Dest.ai;
+  @override
+  bool get keeps => !widget.compact;
+  @override
+  Object? readPlace() => (_face, _inside);
+  @override
+  void restorePlace(Object place) {
+    if (place case (final _Face face, final String inside) when face != _Face.config) {
+      _face = face;
+      _inside = inside;
+    }
+  }
+
   String _inside = '';
 
   Project? get _project => _face == _Face.project ? Vault.instance.projects[_inside] : null;
@@ -254,7 +269,7 @@ class _AiViewState extends State<AiView> {
     final old = v.chat.last.role == 'assistant' ? v.chat.removeLast() : null;
     _stick = true;
     _run.start(v.thread, instead: old).then((_) {
-      if (mounted && _run.trouble.value.isNotEmpty) toast(context, _run.trouble.value.replaceFirst('Error: ', ''));
+      if (mounted && _run.trouble.value.isNotEmpty) toast(context, _run.trouble.value.replaceFirst('Error: ', ''), bad: true);
     });
     _down();
   }
@@ -332,7 +347,7 @@ class _AiViewState extends State<AiView> {
     });
     if (p != null) return addKnowledge(context, p, list);
     final bad = await _draft.add(list);
-    if (bad.isNotEmpty && mounted) toast(context, bad.first);
+    if (bad.isNotEmpty && mounted) toast(context, bad.first, bad: true);
   }
 
   Future<void> _models(BuildContext context) async {

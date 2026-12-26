@@ -1,6 +1,5 @@
 import 'dart:math' show max, min;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'focus_island.dart';
@@ -31,9 +30,8 @@ Color get panelColor => kPanel;
 Color get panelItem => C.s6;
 
 class _RailItem {
-  const _RailItem(this.dest, this.icon, this.iconOn, this.label, {this.sel, this.motion = IconMotion.pop});
+  const _RailItem(this.dest, this.icon, this.iconOn, this.label, {this.sel});
   final Dest dest;
-  final IconMotion motion;
   final IconData icon;
   final IconData iconOn;
   final String label;
@@ -42,31 +40,31 @@ class _RailItem {
 
 final _groups = [
   [
-    _RailItem(Dest.home, Ic.house, IcF.house, tr('Home', 'Inicio'), motion: IconMotion.lift),
-    _RailItem(Dest.today, Ic.sun, IcF.sun, tr('Today', 'Hoy'), motion: IconMotion.spin),
-    _RailItem(Dest.upcoming, Ic.calendarRange, IcF.calendarRange, tr('Upcoming', 'Próximos'), motion: IconMotion.lift),
-    _RailItem(Dest.calendar, Ic.calendarDays, IcF.calendarDays, tr('Calendar', 'Calendario'), motion: IconMotion.swing),
+    _RailItem(Dest.home, Ic.house, IcF.house, tr('Home', 'Inicio')),
+    _RailItem(Dest.today, Ic.sun, IcF.sun, tr('Today', 'Hoy')),
+    _RailItem(Dest.upcoming, Ic.calendarRange, IcF.calendarRange, tr('Upcoming', 'Próximos')),
+    _RailItem(Dest.calendar, Ic.calendarDays, IcF.calendarDays, tr('Calendar', 'Calendario')),
     _RailItem(Dest.tasks, Ic.squareCheck, IcF.squareCheck, tr('Tasks', 'Tareas'), sel: Sel.smart(SmartList.all)),
   ],
   [
-    _RailItem(Dest.notes, Ic.notebook, IcF.notebook, tr('Vault', 'Bóveda'), motion: IconMotion.tilt),
-    _RailItem(Dest.canvas, Ic.sketch, IcF.sketch, tr('Sketch', 'Lienzo'), motion: IconMotion.tilt),
-    _RailItem(Dest.board, Ic.board, IcF.board, tr('Canvas', 'Tablero'), motion: IconMotion.pop),
-    _RailItem(Dest.study, Ic.student, IcF.student, tr('Studies', 'Estudios'), motion: IconMotion.lift),
-    _RailItem(Dest.files, Ic.files, IcF.files, tr('Files', 'Archivos'), motion: IconMotion.lift),
-    _RailItem(Dest.library, Ic.book2, IcF.book2, tr('Library', 'Biblioteca'), motion: IconMotion.tilt),
-    _RailItem(Dest.data, Ic.database, IcF.database, tr('Databases', 'Bases de datos'), motion: IconMotion.tilt),
+    _RailItem(Dest.notes, Ic.notebook, IcF.notebook, tr('Vault', 'Bóveda')),
+    _RailItem(Dest.canvas, Ic.sketch, IcF.sketch, tr('Sketch', 'Lienzo')),
+    _RailItem(Dest.board, Ic.board, IcF.board, tr('Canvas', 'Tablero')),
+    _RailItem(Dest.study, Ic.student, IcF.student, tr('Studies', 'Estudios')),
+    _RailItem(Dest.files, Ic.files, IcF.files, tr('Files', 'Archivos')),
+    _RailItem(Dest.library, Ic.book2, IcF.book2, tr('Library', 'Biblioteca')),
+    _RailItem(Dest.data, Ic.database, IcF.database, tr('Databases', 'Bases de datos')),
   ],
   [
-    _RailItem(Dest.habits, Ic.flame, IcF.flame, tr('Habits', 'Hábitos'), motion: IconMotion.rise),
-    _RailItem(Dest.focus, Ic.timer, IcF.timer, 'Focus', motion: IconMotion.swing),
+    _RailItem(Dest.habits, Ic.flame, IcF.flame, tr('Habits', 'Hábitos')),
+    _RailItem(Dest.focus, Ic.timer, IcF.timer, 'Focus'),
     _RailItem(Dest.matrix, Ic.layoutGrid, IcF.layoutGrid, tr('Matrix', 'Matriz')),
-    _RailItem(Dest.countdowns, Ic.hourglass, IcF.hourglass, tr('Countdowns', 'Cuentas atrás'), motion: IconMotion.spin),
+    _RailItem(Dest.countdowns, Ic.hourglass, IcF.hourglass, tr('Countdowns', 'Cuentas atrás')),
   ],
 ];
 
 final _bottom = [
-  _RailItem(Dest.stats, Ic.chartColumn, IcF.chartColumn, tr('Stats', 'Estadísticas'), motion: IconMotion.rise),
+  _RailItem(Dest.stats, Ic.chartColumn, IcF.chartColumn, tr('Stats', 'Estadísticas')),
 ];
 
 Future<void> _railMenu(BuildContext context, Dest d, Offset at) async {
@@ -126,7 +124,6 @@ class Rail extends StatelessWidget {
         badge: badge,
         height: h,
         badgeColor: it.dest == Dest.focus ? C.green : C.text2,
-        motion: it.motion,
         onTap: () => it.sel != null ? nav.select(it.sel!) : nav.go(it.dest),
         onMenu: Nav.noSplit.contains(it.dest) ? null : (at) => _railMenu(context, it.dest, at),
       );
@@ -144,7 +141,7 @@ class Rail extends StatelessWidget {
     final bottom = [
       for (final it in _bottom) if (destOn(it.dest)) btn(it),
       sep(),
-      _RailButton(icon: Ic.settings, iconOn: IcF.settings, label: tr('Settings', 'Ajustes'), motion: IconMotion.spin, on: nav.dest == Dest.settings || nav.dest == Dest.personalize, onTap: () => nav.go(Dest.settings)),
+      _RailButton(icon: Ic.settings, iconOn: IcF.settings, label: tr('Settings', 'Ajustes'), on: nav.dest == Dest.settings || nav.dest == Dest.personalize, onTap: () => nav.go(Dest.settings)),
       const SizedBox(height: Sp.md),
     ];
     const noBars = ScrollBehavior();
@@ -156,7 +153,7 @@ class Rail extends StatelessWidget {
           const DragZone(child: SizedBox(height: 10, width: double.infinity)),
           const SizedBox(height: 48, child: Center(child: MascotBadge(size: 46))),
           const SizedBox(height: 4),
-          _RailButton(icon: Ic.search, label: tr('Search  Ctrl K', 'Buscar  Ctrl K'), on: false, motion: IconMotion.tilt, onTap: () => showCommandPalette(context)),
+          _RailButton(icon: Ic.search, label: tr('Search  Ctrl K', 'Buscar  Ctrl K'), on: false, onTap: () => showCommandPalette(context)),
           sep(),
         ];
         final fixedH = 62.0 + 42 + Sp.md * 2 + 42.0 * (bottom.length - 2) + Sp.md;
@@ -192,7 +189,7 @@ class Rail extends StatelessWidget {
 }
 
 class _RailButton extends StatefulWidget {
-  const _RailButton({required this.icon, this.iconOn, required this.label, required this.on, required this.onTap, this.badge = false, this.height = 42, this.badgeColor, this.motion = IconMotion.pop, this.onMenu});
+  const _RailButton({required this.icon, this.iconOn, required this.label, required this.on, required this.onTap, this.badge = false, this.height = 42, this.badgeColor, this.onMenu});
   final IconData icon;
 
   final void Function(Offset at)? onMenu;
@@ -203,7 +200,6 @@ class _RailButton extends StatefulWidget {
   final double height;
   final Color? badgeColor;
   final VoidCallback onTap;
-  final IconMotion motion;
 
   @override
   State<_RailButton> createState() => _RailButtonState();
@@ -288,14 +284,12 @@ class _RailButtonState extends State<_RailButton> {
                   width: min(38, widget.height - 2),
                   height: min(38, widget.height - 2),
                   decoration: SoftBox(
-                    color: on ? C.picked : (_hover ? C.hover : Colors.transparent),
+                    color: on ? C.veil(.13) : (_hover ? C.hover : Colors.transparent),
                     borderRadius: BorderRadius.circular(R.md - 2),
-                    boxShadow: on ? Sh.thumb : null,
                     border: Border.all(color: on ? C.line : (_hover ? C.lineSoft : Colors.transparent)),
                   ),
                   child: Stack(alignment: Alignment.center, children: [
-                    MotionIcon(on ? (widget.iconOn ?? widget.icon) : widget.icon,
-                        hovered: _hover, motion: widget.motion, size: 20, color: on ? C.text : (_hover ? C.text2 : C.faint)),
+                    Icon(on ? (widget.iconOn ?? widget.icon) : widget.icon, size: 20, color: on || _hover ? C.text : C.text2),
                     if (widget.badge)
                       Positioned(
                         top: 7,
@@ -340,7 +334,7 @@ class _RailTag extends StatelessWidget {
       child: Container(
         height: 32,
         padding: const EdgeInsets.symmetric(horizontal: 13),
-        decoration: BoxDecoration(color: C.light ? C.primary : C.picked, borderRadius: BorderRadius.circular(R.pill)),
+        decoration: BoxDecoration(color: C.light ? Lt.primary : C.s7, borderRadius: BorderRadius.circular(R.pill)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Text(parts.first, style: TextStyle(fontSize: Fs.sm, height: 1.2, fontWeight: FontWeight.w600, color: Dk.text, decoration: TextDecoration.none)),
           if (parts.length > 1) ...[

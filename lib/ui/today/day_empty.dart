@@ -14,14 +14,17 @@ class DayEmpty extends StatelessWidget {
   final DateTime day;
   final bool isToday, finished;
 
+  static int? debugHour;
+
   @override
   Widget build(BuildContext context) {
     if (finished) {
+      final hour = debugHour ?? DateTime.now().hour, early = isToday && hour >= 5 && hour < 18;
       return EmptyState(
         icon: Ic.sun,
-        scene: EmptyScene.dusk,
-        title: isToday ? tr('The day is done', 'El día está hecho') : tr('This day is done', 'Este día está hecho'),
-        subtitle: isToday ? tr('The boat is tied up. The rest, tomorrow.', 'La barca está amarrada. Lo demás, mañana.') : null,
+        scene: early ? EmptyScene.sail : EmptyScene.dusk,
+        title: early ? tr("Today's list is done", 'Lo de hoy ya está') : (isToday ? tr('The day is done', 'El día está hecho') : tr('This day is done', 'Este día está hecho')),
+        subtitle: early ? tr('The rest of the day is yours.', 'El resto del día es tuyo.') : (isToday ? tr('Rest. Anything else can wait until tomorrow.', 'Descansa. Lo demás puede esperar a mañana.') : null),
       );
     }
     final wide = Nav.instance.wide;

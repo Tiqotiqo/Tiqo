@@ -159,12 +159,7 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
   void _turn([Offset? at, Size? size]) {
     if (finished || _leaving) return;
     if (!_turned) {
-      if (at != null && size != null) {
-        final v = Offset(at.dx / size.width * 2 - 1, (at.dy / size.height * 2 - 1) * .7);
-        _axis = v.distance < .12 ? const Offset(0, 1) : Offset(v.dy, -v.dx) / v.distance;
-      } else {
-        _axis = const Offset(0, 1);
-      }
+      _axis = Offset(0, at != null && size != null && at.dx > size.width / 2 ? -1 : 1);
     }
     haptic();
     setState(() => _turned = !_turned);
@@ -505,7 +500,7 @@ class CardsSessionState extends State<CardsSession> with TickerProviderStateMixi
   Matrix4 _spin(double a, {double back = 0}) {
     final c = cos(a), s = sin(a), x = _axis.dx, y = _axis.dy;
     final m = Matrix4.identity()
-      ..setEntry(3, 2, .0011)
+      ..setEntry(3, 2, .0007)
       ..multiply(Matrix4(
         c + x * x * (1 - c), x * y * (1 - c), -y * s, 0,
         x * y * (1 - c), c + y * y * (1 - c), x * s, 0,

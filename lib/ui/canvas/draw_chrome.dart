@@ -50,11 +50,13 @@ class ToolBar extends StatelessWidget {
                   ),
                 )
               : Knob(icon: i, tip: tip, on: on, side: 34, onTap: f);
+          final tools = drawTools();
+          if (phone) tools.insert(4, tools.removeAt(tools.indexWhere((t) => t.type == md.ToolType.text)));
           final all = [
-            for (final t in drawTools()) ...[
+            for (final t in tools) ...[
               tool(t.icon, phone ? t.label : '${t.label}  ${t.keys}', c.tool == t.type, () => c.act(() => c.switchTool(t.type))),
-              if (t.type == md.ToolType.eraser || t.type == md.ToolType.line) vRule(),
-              if (t.type == md.ToolType.text) tool(Ic.imagePlus, phone ? tr('Image', 'Imagen') : tr('Image  9', 'Imagen  9'), false, onImage),
+              if (!phone && (t.type == md.ToolType.eraser || t.type == md.ToolType.line)) vRule(),
+              if (t.type == (phone ? md.ToolType.line : md.ToolType.text)) tool(Ic.imagePlus, phone ? tr('Image', 'Imagen') : tr('Image  9', 'Imagen  9'), false, onImage),
             ],
             vRule(),
             tool(c.toolLocked ? Ic.lock : Ic.lockOpen, phone ? tr('Keep the same tool', 'No soltar la herramienta') : tr('Keep the same tool  Q', 'No soltar la herramienta  Q'), c.toolLocked, () => c.act(c.toggleToolLocked)),

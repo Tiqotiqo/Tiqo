@@ -237,7 +237,7 @@ class ReadingDots extends StatelessWidget {
             width: 7,
             height: 7,
             margin: const EdgeInsets.only(right: 4),
-            decoration: BoxDecoration(shape: BoxShape.circle, color: switch (book.log[k]) { null => C.s6, final n => Color.lerp(C.ghost, C.text, .25 + .75 * n / top) }),
+            decoration: BoxDecoration(shape: BoxShape.circle, color: switch (book.log[k]) { null => unreadTone, final n => Color.lerp(C.ghost, C.text, .25 + .75 * n / top) }),
           ),
       ]),
     );

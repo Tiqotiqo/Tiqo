@@ -133,7 +133,7 @@ Future<List<Book>> takeBooks(BuildContext context, List<(String, String)> files)
   }
   if (!context.mounted) return out;
   if (bad != null) {
-    toast(context, good.length == 1 ? bad : tr('${good.length - out.length} of ${good.length} didn\'t open. $bad', '${good.length - out.length} de ${good.length} no se abren. $bad'));
+    toast(context, good.length == 1 ? bad : tr('${good.length - out.length} of ${good.length} didn\'t open. $bad', '${good.length - out.length} de ${good.length} no se abren. $bad'), bad: true);
   } else {
     toast(context, out.length == 1 ? tr('On the shelf. Tap it to read', 'Ya está en su balda. Tócalo para leer') : tr('${out.length} books on the shelf', '${out.length} libros en la balda'));
   }
@@ -157,7 +157,7 @@ Future<bool> giveFile(BuildContext context, Book b) async {
     Vault.instance.saveBook(b);
     return true;
   } catch (e) {
-    if (context.mounted) toast(context, e is StateError ? tr('There\'s no room to keep this file.', 'No hay sitio para guardar este archivo.') : _why(e, name));
+    if (context.mounted) toast(context, e is StateError ? tr('There\'s no room to keep this file.', 'No hay sitio para guardar este archivo.') : _why(e, name), bad: true);
     return false;
   }
 }

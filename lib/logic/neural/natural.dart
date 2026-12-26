@@ -148,6 +148,7 @@ class NaturalVoices extends ChangeNotifier {
     notifyListeners();
     try {
       await Directory('${root.path}/$id').delete(recursive: true);
+      if (installed.isEmpty && busy == null && _hasData) await Directory('${root.path}/datos').delete(recursive: true);
     } catch (e) {
       debugPrint('voces: $e');
     }

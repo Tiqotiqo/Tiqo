@@ -24,6 +24,33 @@ final _check = RegExp(r'^(\s*(?:>\s?)*\s*(?:[-*+]|\d+[.)]) \[)([ xX])\]', multiL
 
 int checksIn(String source) => _check.allMatches(source).length;
 
+final _bullet = RegExp(r'^([-*+]|\d+[.)])(\s+)(\[[ xX]\](?=\s|$))?');
+
+List<int> checkOrder(String source) {
+  final out = <int>[], open = <({int inner, int? check})>[];
+  var n = 0, gap = false;
+  void close(int indent) {
+    while (open.isNotEmpty && indent < open.last.inner) {
+      final c = open.removeLast().check;
+      if (c != null) out.add(c);
+    }
+  }
+
+  for (final line in source.replaceAll('\t', '    ').split('\n')) {
+    final text = line.replaceFirst(RegExp(r'^\s*(?:>\s?)+'), ''), body = text.trimLeft();
+    if (body.isEmpty) {
+      gap = true;
+      continue;
+    }
+    final indent = text.length - body.length, m = _bullet.firstMatch(body);
+    if (m != null || gap) close(indent);
+    if (m != null) open.add((inner: indent + m[1]!.length + 1, check: m[3] == null ? null : n++));
+    gap = false;
+  }
+  close(-1);
+  return out;
+}
+
 String? toggledCheck(String source, int index) {
   final m = _check.allMatches(source).elementAtOrNull(index);
   if (m == null) return null;

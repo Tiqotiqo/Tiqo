@@ -131,14 +131,7 @@ class RoughCanvasAdapter implements RoughAdapter {
   void drawEllipse(Canvas canvas, Bounds bounds, DrawStyle style) {
     var drawable = _getCached();
     if (drawable == null) {
-      final generator = style.toGenerator();
-      // rough_flutter ellipse takes center coordinates
-      drawable = generator.ellipse(
-        bounds.center.x,
-        bounds.center.y,
-        bounds.size.width,
-        bounds.size.height,
-      );
+      drawable = style.ellipse(bounds);
       _putCached(drawable);
     }
     _drawRough(canvas, drawable, style);

@@ -696,7 +696,7 @@ Widget glassPanel(Wallpaper wp, Widget child) {
   if (!wp.active) return ColoredBox(color: kPanel, child: child);
   if (WindowGlass.on) return ColoredBox(color: C.s1.withValues(alpha: WindowGlass.card), child: child);
   final a = (.62 + wp.panelDim * .4).clamp(.78, .95);
-  return ColoredBox(color: C.light ? Lt.s1.withValues(alpha: max(a, .86)) : C.bg.withValues(alpha: a), child: child);
+  return ColoredBox(color: C.light ? C.s1.withValues(alpha: max(a, .86)) : C.bg.withValues(alpha: a), child: child);
 }
 
 Widget cardFill(Wallpaper wp, Widget child) {

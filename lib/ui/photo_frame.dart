@@ -85,9 +85,11 @@ class PhotoFrame {
 final livePhotoFrame = ValueNotifier<(String, PhotoFrame)?>(null);
 
 class FramedPhoto extends StatefulWidget {
-  const FramedPhoto({super.key, required this.id, required this.image, this.frame, this.banner = false, this.radius = R.xl});
+  const FramedPhoto({super.key, required this.id, required this.image, this.frame, this.banner = false, this.radius = R.xl, this.meanwhile});
   final String id;
   final ImageProvider image;
+
+  final Color? meanwhile;
 
   final PhotoFrame? frame;
   final bool banner;
@@ -142,6 +144,14 @@ class _FramedPhotoState extends State<FramedPhoto> {
     super.dispose();
   }
 
+  Widget _enter(BuildContext context, Widget child, int? frame, bool now) {
+    final seen = now || frame != null, time = reduceMotion ? Duration.zero : Mo.fast;
+    return Stack(fit: StackFit.expand, children: [
+      AnimatedOpacity(opacity: seen ? 0 : 1, duration: time, curve: const Interval(.85, 1), child: ColoredBox(color: widget.meanwhile!)),
+      AnimatedOpacity(opacity: seen ? 1 : 0, duration: time, child: child),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
         valueListenable: livePhotoFrame,
@@ -152,7 +162,7 @@ class _FramedPhotoState extends State<FramedPhoto> {
             child: Transform.scale(
               scale: f.zoom,
               alignment: at,
-              child: Image(image: widget.image, fit: BoxFit.cover, alignment: at, width: double.infinity, height: double.infinity, gaplessPlayback: true, filterQuality: FilterQuality.medium, excludeFromSemantics: true),
+              child: Image(image: widget.image, fit: BoxFit.cover, alignment: at, width: double.infinity, height: double.infinity, gaplessPlayback: true, filterQuality: FilterQuality.medium, excludeFromSemantics: true, frameBuilder: widget.meanwhile == null ? null : _enter),
             ),
           );
         },

@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 
 import 'rail.dart' show PanelRow;
 import 'theme.dart';
-import 'tokens.dart';
 
 class TreeGuides extends StatelessWidget {
   const TreeGuides({super.key, required this.depths, required this.active, required this.child, this.scroll, this.top = 0, this.left = 0});
@@ -92,23 +91,24 @@ class TreeLines extends CustomPainter {
     void branch(Path p, int level, int row) {
       final a = x(level), b = y(row);
       p
-        ..lineTo(a, b - r)
+        ..moveTo(a, b - r)
         ..arcToPoint(Offset(a + r, b), radius: const Radius.circular(r), clockwise: false)
         ..lineTo(left + PanelRow.indent * level - 1, b);
     }
 
-    final all = Path(), lit = Path();
+    final all = Path(), lit = Path(), stems = <Rect>[];
+    Rect stem(int level, int from, int to) => Rect.fromLTRB(x(level) - w / 2, start(from), x(level) + w / 2, y(to) - r);
+    Rect? litStem;
     Offset? tip;
     for (final t in trunks) {
       if (y(t.kids.last) < -rowH || start(t.from) > size.height + rowH) continue;
       for (final k in t.kids) {
-        final last = k == t.kids.last;
-        if (!last && (y(k) < -rowH || y(k) > size.height + rowH)) continue;
-        all.moveTo(x(t.level), last ? start(t.from) : y(k) - r);
+        if (y(k) < -rowH || y(k) > size.height + rowH) continue;
         branch(all, t.level, k);
       }
+      stems.add(stem(t.level, t.from, t.kids.last));
       if (t.kids.contains(active)) {
-        lit.moveTo(x(t.level), start(t.from));
+        litStem = stem(t.level, t.from, active);
         branch(lit, t.level, active);
         tip = Offset(left + PanelRow.indent * t.level - 1, y(active));
       }
@@ -116,14 +116,21 @@ class TreeLines extends CustomPainter {
     final pen = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = w;
+    final block = Paint()..isAntiAlias = false;
     final box = Offset.zero & size, tone = C.lineStrong;
     canvas
       ..save()
       ..clipRect(box)
       ..saveLayer(box, Paint()..color = Colors.black.withValues(alpha: tone.a))
-      ..drawPath(all, pen..color = tone.withValues(alpha: 1))
+      ..drawPath(all, pen..color = tone.withValues(alpha: 1));
+    block.color = tone.withValues(alpha: 1);
+    for (final s in stems) {
+      canvas.drawRect(s, block);
+    }
+    canvas
       ..restore()
       ..drawPath(lit, pen..color = accent);
+    if (litStem != null) canvas.drawRect(litStem, block..color = accent);
     if (tip != null) canvas.drawCircle(tip, 2, Paint()..color = accent);
     canvas.restore();
   }

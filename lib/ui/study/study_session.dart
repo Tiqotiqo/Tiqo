@@ -371,8 +371,7 @@ class _StudySessionState extends State<_StudySession> {
   Widget _end(Subject s, double side) {
     final c = pigment(Color(s.color));
     final t = _topic;
-    final today = dateOnly(DateTime.now());
-    final week = [for (var i = 0; i < 7; i++) s.log[dayKey(addDays(today, -i))] ?? 0].fold<int>(0, (a, b) => a + b);
+    final week = studiedThisWeek(s, DateTime.now());
     final ex = s.nextExam;
     final due = [for (final x in StudyCards.today(subjectId: s.id)) if (t == null || x.topicId == t.id) x];
     var o = 0;
@@ -494,7 +493,7 @@ Future<void> openStudyItem(BuildContext context, StudyItem i) async {
       CanvasNav.open = i.ref;
       Nav.instance.go(Dest.canvas);
     case 'link':
-      if (!await openExternal(i.ref) && context.mounted) toast(context, tr('Couldn\'t open the link', 'No se pudo abrir el enlace'));
+      if (!await openExternal(i.ref) && context.mounted) toast(context, tr('Couldn\'t open the link', 'No se pudo abrir el enlace'), bad: true);
     case 'note':
       if (!Vault.instance.notes.containsKey(i.ref)) {
         toast(context, tr('The note no longer exists', 'La nota ya no existe'));

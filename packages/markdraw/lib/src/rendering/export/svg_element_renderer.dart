@@ -102,12 +102,7 @@ class SvgElementRenderer {
           );
         }
       case _ShapeType.ellipse:
-        drawable = generator.ellipse(
-          bounds.center.x,
-          bounds.center.y,
-          bounds.size.width,
-          bounds.size.height,
-        );
+        drawable = style.ellipse(bounds);
       case _ShapeType.diamond:
         if (element.roundness != null) {
           drawable = generator.polygon(

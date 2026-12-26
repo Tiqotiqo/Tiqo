@@ -49,7 +49,7 @@ class _MTodayState extends State<MToday> with SingleTickerProviderStateMixin {
   DateTime _day = dateOnly(DateTime.now());
   DateTime _today = dateOnly(DateTime.now());
   Timer? _midnight;
-  bool _doneOpen = false;
+  bool _doneOpen = false, _hadStart = false;
   final _scroll = ScrollController();
 
   @override
@@ -129,7 +129,8 @@ class _MTodayState extends State<MToday> with SingleTickerProviderStateMixin {
     final hDone = habits.where((h) => h.doneOn(_day)).length;
     final total = open.length + done.length + habits.length;
     final got = dayTasks.where((t) => !t.isOpen).length + hDone;
-    final start = isToday && s.setting('startCard', true) && startPicksNow().isNotEmpty;
+    _hadStart = isToday && (startPicksNow().isNotEmpty || _hadStart && Task.kept.isNotEmpty);
+    final start = _hadStart && s.setting('startCard', true);
     const barH = M.tap;
 
     return ColoredBox(
@@ -187,7 +188,7 @@ class _MTodayState extends State<MToday> with SingleTickerProviderStateMixin {
               child: Padding(
                 // La frase empieza en el mismo borde que el título de encima.
                 padding: const EdgeInsets.fromLTRB(0, Sp.lg, Sp.xs, Sp.xs),
-                child: DaySentence(
+                child: HoldHeight(key: ValueKey(('frase', _day)), child: DaySentence(
                   day: _day,
                   today: today,
                   now: now,
@@ -199,7 +200,7 @@ class _MTodayState extends State<MToday> with SingleTickerProviderStateMixin {
                   habitsDone: hDone,
                   onOverdue: () => Nav.instance.select(const Sel.smart(SmartList.all)),
                   onHabits: () => Nav.instance.go(Dest.habits),
-                ),
+                )),
               ),
             ),
             if (start) Padding(

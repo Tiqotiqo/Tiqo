@@ -162,7 +162,7 @@ class _BookEditorState extends State<_BookEditor> {
     final known = {for (final h in _hits) key(h)};
     setState(() {
       _adding = false;
-      if (r.error != null) return toast(context, r.error!);
+      if (r.error != null) return toast(context, r.error!, bad: true);
       _pageNo++;
       _hits = [..._hits, ...r.hits.where((h) => known.add(key(h)))];
       _hasMore = r.more;
@@ -276,7 +276,7 @@ class _BookEditorState extends State<_BookEditor> {
         _coverChanged = true;
       });
     } catch (_) {
-      if (mounted) toast(context, tr('Couldn\'t open that image', 'No se pudo abrir esa imagen'));
+      if (mounted) toast(context, tr('Couldn\'t open that image', 'No se pudo abrir esa imagen'), bad: true);
     }
   }
 

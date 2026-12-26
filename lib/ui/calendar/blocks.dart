@@ -35,13 +35,13 @@ class Paint2 {
   const Paint2(this.fill, this.ink, this.soft);
   final Color fill, ink, soft;
 
-  static final _seen = <(int, bool, bool, bool), Paint2>{};
+  static final _seen = <(int, bool, bool, Color), Paint2>{};
 
-  factory Paint2.of(Color c, {bool hot = false, bool wash = false}) => _seen.putIfAbsent((c.toARGB32(), hot, wash, C.light), () {
+  factory Paint2.of(Color c, {bool hot = false, bool wash = false}) => _seen.putIfAbsent((c.toARGB32(), hot, wash, C.s3), () {
         final k = toLch(c);
         final hue = k.c < .015 ? 80.0 : k.h, soft = k.c < .015 ? .012 : .05;
         if (wash) {
-          final fill = Color.alphaBlend(Pig.of(c, C.light ? .62 : .74, Pig.chroma).withValues(alpha: .19 + (hot ? .08 : 0)), C.light ? Lt.s4 : C.s3);
+          final fill = Color.alphaBlend(Pig.of(c, C.light ? .62 : .74, Pig.chroma).withValues(alpha: .19 + (hot ? .08 : 0)), C.light ? C.s4 : C.s3);
           final ink = lch(C.light ? .38 : .88, soft + (C.light ? .02 : 0), hue);
           return Paint2(fill, ink, ink.withValues(alpha: .8));
         }

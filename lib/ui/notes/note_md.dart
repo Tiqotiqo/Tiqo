@@ -121,8 +121,9 @@ class NoteMd extends StatelessWidget {
     if (p != null) style = style.copyWith(p: p);
     if (align != null) style = style.copyWith(textAlign: switch (align!) { TextAlign.center => WrapAlignment.center, TextAlign.right => WrapAlignment.end, _ => WrapAlignment.start });
     var n = 0;
-    final checks = checksIn(data);
+    final checks = checksIn(data), order = checks > 1 ? checkOrder(data) : const <int>[];
     final text = MarkerLayer(child: MarkdownBody(
+      key: ValueKey(onCheck != null),
       data: prepRich(raw ? data : linkify(prepEmbeds(numberRefs(plainFootnotes(data))))),
       softLineBreak: true,
       styleSheet: style,
@@ -131,7 +132,8 @@ class NoteMd extends StatelessWidget {
       imageBuilder: (uri, title, alt) => noteImage(context, uri, title, alt),
       onTapLink: (text, href, title) => openNoteLink(context, href, folder: folder),
       checkboxBuilder: (on) {
-        final i = checks == 0 ? n++ : n++ % checks;
+        final at = checks == 0 ? n++ : n++ % checks;
+        final i = order.length == checks ? order[at] : at;
         final box = Padding(padding: const EdgeInsets.only(right: 9, top: 3), child: CheckMark(on));
         if (onCheck == null) return box;
         return MouseRegion(

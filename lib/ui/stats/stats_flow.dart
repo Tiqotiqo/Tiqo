@@ -195,9 +195,10 @@ class _Swatch extends CustomPainter {
   bool shouldRepaint(_Swatch o) => o.color != color;
 }
 
-void _word(Canvas canvas, String t, Offset at, {required Color color, double size = Fs.xs, FontWeight w = FontWeight.w600, double align = .5}) {
+void _word(Canvas canvas, String t, Offset at, {required Color color, double size = Fs.xs, FontWeight w = FontWeight.w600, double align = .5, double? end}) {
   final p = TextPainter(text: TextSpan(text: t, style: TextStyle(fontFamily: appFont, fontSize: size, fontWeight: w, color: color, fontFeatures: _tab)), textDirection: ui.TextDirection.ltr)..layout();
-  p.paint(canvas, at - Offset(p.width * align, 0));
+  final x = at.dx - p.width * align;
+  p.paint(canvas, Offset(end == null ? x : min(x, end - p.width), at.dy));
 }
 
 class _FlowPainter extends CustomPainter {
@@ -297,7 +298,10 @@ class _RhythmChartState extends State<RhythmChart> {
     final a = _at;
     final said = a == null ? widget.rest : tr('${_day(a.$1)} at ${a.$2}:00 · ${n[a.$1][a.$2]} done', '${_day(a.$1)} a las ${a.$2}:00 · ${n[a.$1][a.$2]} hechas');
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(said, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.muted, fontFeatures: _tab)),
+      Stack(children: [
+        for (final (t, on) in [(widget.rest, false), (said, true)])
+          Opacity(opacity: on ? 1 : 0, child: ExcludeSemantics(excluding: !on, child: Text(t, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.muted, fontFeatures: _tab)))),
+      ]),
       const SizedBox(height: Sp.lg),
       LayoutBuilder(builder: (context, c) {
         final u = (c.maxWidth - side) / (to - from);
@@ -437,7 +441,7 @@ class _BalancePainter extends CustomPainter {
           ..strokeWidth = 2
           ..strokeCap = StrokeCap.round);
       }
-      if (labels[i].isNotEmpty) _word(canvas, labels[i], Offset(slot * (i + .5), base + 8), color: i == at ? C.text : C.faint, align: i == 11 ? .7 : .5);
+      if (labels[i].isNotEmpty) _word(canvas, labels[i], Offset(slot * (i + .5), base + 8), color: i == at ? C.text : C.faint, end: size.width);
     }
   }
 

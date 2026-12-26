@@ -539,13 +539,7 @@ class _StudyViewState extends State<StudyView> with OpensInside {
         for (final t in s.dueForReview(DateTime.now())) (s, t),
     ];
     final picks = studyPicks(subs, cards, DateTime.now());
-    final week = subs.fold<int>(0, (a, s) {
-      var m = 0;
-      for (var i = 0; i < 7; i++) {
-        m += s.log[dayKey(addDays(DateTime.now(), -i))] ?? 0;
-      }
-      return a + m;
-    });
+    final week = subs.fold<int>(0, (a, s) => a + studiedThisWeek(s, DateTime.now()));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1303,7 +1297,7 @@ Future<Subject?> editSubject(BuildContext context, Subject? s, {String? presetNa
                               final b = r?.files.single.bytes;
                               if (b == null) return;
                               if (b.length > 6 * 1024 * 1024) {
-                                if (ctx.mounted) toast(ctx, tr('The image is too large (6 MB max)', 'La imagen pesa demasiado (máximo 6 MB)'));
+                                if (ctx.mounted) toast(ctx, tr('The image is too large (6 MB max)', 'La imagen pesa demasiado (máximo 6 MB)'), bad: true);
                                 return;
                               }
                               set(() {

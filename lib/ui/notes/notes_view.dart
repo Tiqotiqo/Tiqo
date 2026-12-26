@@ -293,7 +293,7 @@ Future<void> pickCover(BuildContext context, Note n) => showSqDialog(
                   final b = r?.files.single.bytes;
                   if (b == null) return;
                   if (b.length > 6 * 1024 * 1024) {
-                    if (ctx.mounted) toast(ctx, tr('The image is too large (6 MB max)', 'La imagen pesa demasiado (máximo 6 MB)'));
+                    if (ctx.mounted) toast(ctx, tr('The image is too large (6 MB max)', 'La imagen pesa demasiado (máximo 6 MB)'), bad: true);
                     return;
                   }
                   v.setBlob('cover:${n.id}', base64Encode(b));
@@ -2314,7 +2314,7 @@ class _NoteBodyState extends State<_NoteBody> {
       }
       const side = kSide, gap = Sp.xl;
       final links = mode != 'split' && w >= 860;
-      final half = (w - side - gap - 14) / 2;
+      final half = (w - side * 2 - gap) / 2;
       final room = w - side * 2 - (links ? 240 + gap : 0);
       final col = min(760.0, room), x = side + (room - col) / 2;
       final tall = !covered || h < 420 ? 0.0 : (h < 640 ? 72.0 : 112.0), top = tall == 0 ? 4.0 : 4 + tall + Sp.lg;
@@ -3364,7 +3364,7 @@ Future<void> publishNoteHtml(BuildContext context, Note n) async {
     final path = await FilePicker.platform.saveFile(fileName: name, bytes: utf8.encode(page));
     if (path != null && context.mounted) toast(context, tr('Page saved', 'Página guardada'));
   } catch (_) {
-    if (context.mounted) toast(context, tr('Couldn\'t save', 'No se pudo guardar'));
+    if (context.mounted) toast(context, tr('Couldn\'t save', 'No se pudo guardar'), bad: true);
   }
 }
 
@@ -3389,7 +3389,7 @@ Future<void> exportNoteMd(BuildContext context, Note n) async {
     final path = await FilePicker.platform.saveFile(fileName: _fileName(n), bytes: utf8.encode(text));
     if (path != null && context.mounted) toast(context, tr('Note exported', 'Nota exportada'));
   } catch (_) {
-    if (context.mounted) toast(context, tr('Couldn\'t export', 'No se pudo exportar'));
+    if (context.mounted) toast(context, tr('Couldn\'t export', 'No se pudo exportar'), bad: true);
   }
 }
 

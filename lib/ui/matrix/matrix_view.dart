@@ -430,7 +430,7 @@ class _DropPadState extends State<_DropPad> {
                 Row(children: [
                   Icon(q.icon, size: 16, color: q.color),
                   const SizedBox(width: Sp.sm),
-                  Expanded(child: Text(q.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: C.text))),
+                  Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(q.title, maxLines: 1, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: C.text)))),
                 ]),
                 const SizedBox(height: 2),
                 Text(cand.isEmpty ? q.hint : _dropHint(cand.first, q), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, height: 1.3, fontWeight: FontWeight.w500, color: cand.isEmpty ? C.faint : C.text2)),

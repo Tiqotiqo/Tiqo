@@ -520,15 +520,26 @@ class _Section extends StatelessWidget {
       );
 }
 
-class _Next extends StatelessWidget {
+class _Next extends StatefulWidget {
   const _Next({required this.tasks, required this.rested});
   final List<Task> tasks;
 
   final bool rested;
 
   @override
+  State<_Next> createState() => _NextState();
+}
+
+class _NextState extends State<_Next> {
+  String? _key, _last;
+
+  final _fromCard = <String>{};
+  bool _born = false;
+
+  @override
   Widget build(BuildContext context) {
-    final list = [...tasks]..sort((a, b) {
+    final rested = widget.rested;
+    final list = [...widget.tasks]..sort((a, b) {
         final at = a.due!, bt = b.due!;
         final d = dateOnly(at).compareTo(dateOnly(bt));
         if (d != 0) return d;
@@ -554,29 +565,54 @@ class _Next extends StatelessWidget {
       );
     }
     final today = dateOnly(DateTime.now());
-    final first = startPicksNow().firstOrNull?.task;
-    list.removeWhere((t) => t.id == first?.id);
+    final picks = startPicksNow();
+    final first = (picks.where((p) => p.key == _key).firstOrNull ?? picks.firstOrNull)?.task;
+    if (_last != null && AppState.instance.tasks[_last]?.isOpen == false) _fromCard.add(_last!);
+    _last = first?.id;
+    _fromCard.removeWhere((id) => AppState.instance.tasks[id]?.isOpen ?? true);
+    list.removeWhere((t) => _fromCard.contains(t.id));
+    final others = list.where((t) => t.id != first?.id).toList(), shown = {for (final t in others.take(5)) t.id, ?first?.id};
+    final born = _born;
+    _born = true;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const StartCard(),
-      if (list.isNotEmpty) ...[
+      StartCard(onPick: (k) => setState(() => _key = k)),
+      if (others.isNotEmpty) ...[
         const SizedBox(height: Sp.md),
-        for (final n in list.take(5)) _NowRow(key: ValueKey(n.id), task: n, today: today),
-        if (list.length > 5)
+        for (final n in list)
+          if (shown.contains(n.id)) _Slip(key: ValueKey(n.id), open: n.id != first?.id, born: born, child: _NowRow(task: n, today: today)),
+        if (others.length > 5)
           Hover(
             onTap: () => Nav.instance.go(Dest.today),
             r: R.sm,
             padding: const EdgeInsets.symmetric(vertical: 6, horizontal: Sp.sm),
-            builder: (_) => Text(tr('and ${list.length - 5} more in Today', 'y ${list.length - 5} más en Hoy'), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint)),
+            builder: (_) => Text(tr('and ${others.length - 5} more in Today', 'y ${others.length - 5} más en Hoy'), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint)),
           ),
       ],
     ]);
   }
 }
 
+class _Slip extends StatelessWidget {
+  const _Slip({super.key, required this.open, required this.born, required this.child});
+  final bool open, born;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: open && !born ? 1 : 0, end: open ? 1 : 0),
+        duration: reduceMotion ? Duration.zero : Mo.panel,
+        curve: Mo.move,
+        child: child,
+        builder: (_, v, child) => v == 0 && !open
+            ? const SizedBox.shrink()
+            : ClipRect(clipBehavior: v == 1 ? Clip.none : Clip.hardEdge, child: Align(alignment: Alignment.topCenter, heightFactor: v, child: Opacity(opacity: v, child: child))),
+      );
+}
+
 /// Una tarea de la lista de Ahora: círculo que se marca (y enseña el ✓ al pasar), título y, a la derecha, lo
 /// que tiene dentro (subtareas, checklist, notas, repetición) y la hora o la fecha.
 class _NowRow extends StatefulWidget {
-  const _NowRow({super.key, required this.task, required this.today});
+  const _NowRow({required this.task, required this.today});
   final Task task;
   final DateTime today;
 
@@ -590,7 +626,7 @@ class _NowRowState extends State<_NowRow> {
   @override
   Widget build(BuildContext context) {
     final t = widget.task;
-    return TaskLeave(task: t, child: _row(t));
+    return TaskLeave(task: t, child: TaskSpot(id: t.id, child: _row(t)));
   }
 
   Widget _row(Task t) {

@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/icons.dart';
@@ -72,8 +75,10 @@ abstract final class StartRun {
 }
 
 class StartCard extends StatefulWidget {
-  const StartCard({super.key, this.onHide, this.pad = Sp.xl});
+  const StartCard({super.key, this.onHide, this.onPick, this.pad = Sp.xl});
   final VoidCallback? onHide;
+
+  final ValueChanged<String?>? onPick;
   final double pad;
 
   @override
@@ -86,6 +91,8 @@ class _StartCardState extends State<StartCard> {
   String? _key;
 
   bool _tiny = false, _writing = false;
+
+  bool _had = false;
 
   @override
   void dispose() {
@@ -101,13 +108,17 @@ class _StartCardState extends State<StartCard> {
       _writing = false;
       next == null ? _tiny = true : _key = next.key;
     });
+    widget.onPick?.call(_key);
   }
 
-  void _reset() => setState(() {
-        _seen.clear();
-        _key = null;
-        _tiny = false;
-      });
+  void _reset() {
+    setState(() {
+      _seen.clear();
+      _key = null;
+      _tiny = false;
+    });
+    widget.onPick?.call(null);
+  }
 
   Future<void> _done(Task t) async {
     haptic(true);
@@ -129,15 +140,16 @@ class _StartCardState extends State<StartCard> {
     final f = context.watch<FocusController>();
     final all = startPicksNow();
     final p = all.where((x) => x.key == _key).firstOrNull ?? all.firstOrNull;
-    if (p == null) return const SizedBox.shrink();
+    if (p == null && !_had) return const SizedBox.shrink();
+    _had = true;
     final phone = MediaQuery.sizeOf(context).width < 600;
-    final live = p.task != null && f.taskId == p.task!.id && (f.running || f.elapsed > 0);
+    final live = p?.task != null && f.taskId == p!.task!.id && (f.running || f.elapsed > 0);
     return Panel(
       key: const ValueKey('start-card'),
       r: R.xl,
       color: C.s2,
       padding: EdgeInsets.all(widget.pad),
-      child: ListenableBuilder(
+      child: HoldHeight(child: ListenableBuilder(
         listenable: TaskFx.instance,
         builder: (context, _) => AnimatedSize(
           duration: reduceMotion ? Duration.zero : Mo.panel,
@@ -148,12 +160,18 @@ class _StartCardState extends State<StartCard> {
             switchInCurve: const Interval(.4, 1, curve: Mo.enter),
             switchOutCurve: const Interval(.5, 1, curve: Mo.exit),
             layoutBuilder: (cur, prev) => Stack(alignment: Alignment.topLeft, children: [...prev, ?cur]),
-            child: KeyedSubtree(key: ValueKey('${p.key}$_tiny'), child: _face(p, all, phone, live, f)),
+            child: KeyedSubtree(key: ValueKey('${p?.key}$_tiny'), child: p == null ? _rest(phone) : _face(p, all, phone, live, f)),
           ),
         ),
-      ),
+      )),
     );
   }
+
+  Widget _rest(bool phone) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(tr('Nothing left for today', 'No queda nada para hoy'), style: TextStyle(fontSize: phone ? Fs.xl : Fs.x2, fontWeight: FontWeight.w700, letterSpacing: -.6, height: 1.2, color: C.text)),
+        const SizedBox(height: Sp.xs),
+        Text(tr('Close it and go live a little. Tomorrow is another day.', 'Ciérralo y vive un poco. Mañana será otro día.'), style: TextStyle(fontSize: Fs.sm, height: 1.4, fontWeight: FontWeight.w500, color: C.muted)),
+      ]);
 
   Widget _face(StartPick p, List<StartPick> all, bool phone, bool live, FocusController f) {
     final t = p.task, done = t != null && TaskFx.instance.closing(t.id);
@@ -231,6 +249,26 @@ class _StartCardState extends State<StartCard> {
       const SizedBox(height: Sp.lg),
       buttons,
     ]);
+  }
+}
+
+class HoldHeight extends SingleChildRenderObjectWidget {
+  const HoldHeight({super.key, super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderHold();
+}
+
+class _RenderHold extends RenderProxyBox {
+  double _tall = 0, _wide = -1;
+
+  @override
+  void performLayout() {
+    child!.layout(constraints.copyWith(minHeight: 0), parentUsesSize: true);
+    if (constraints.maxWidth != _wide) _tall = 0;
+    _wide = constraints.maxWidth;
+    _tall = math.max(_tall, child!.size.height);
+    size = constraints.constrain(Size(child!.size.width, _tall));
   }
 }
 

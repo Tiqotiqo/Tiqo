@@ -26,7 +26,7 @@ import 'db_file.dart';
 const _side = 1100;
 
 @visibleForTesting
-(Uint8List, int, int)? coverBytes(Uint8List raw) {
+(Uint8List, int, int, int)? coverBytes(Uint8List raw) {
   try {
     final x = img.decodeImage(raw);
     if (x == null) return null;
@@ -34,8 +34,10 @@ const _side = 1100;
     final small = max(flat.width, flat.height) <= _side
         ? flat
         : img.copyResize(flat, width: flat.width >= flat.height ? _side : null, height: flat.height > flat.width ? _side : null, interpolation: img.Interpolation.average);
-    if (!small.hasAlpha) return (img.encodeJpg(small, quality: 86), small.width, small.height);
-    return (img.encodePng(small), small.width, small.height);
+    final dot = img.copyResize(small, width: 1, height: 1, interpolation: img.Interpolation.average).getPixel(0, 0);
+    int byte(num v) => (v / dot.maxChannelValue * 255).round().clamp(0, 255);
+    final tone = 0xFF000000 | byte(dot.r) << 16 | byte(dot.g) << 8 | byte(dot.b);
+    return (small.hasAlpha ? img.encodePng(small) : img.encodeJpg(small, quality: 86), small.width, small.height, tone);
   } catch (_) {
     return null;
   }
@@ -46,7 +48,7 @@ Future<Map<String, Object?>?> keepImage(String name, Uint8List raw) async {
   if (got == null) return null;
   final k = 'dbfile:${dbId()}';
   Vault.instance.setBlob(k, base64Encode(got.$1));
-  return {...fileCell(name, size: got.$1.length, blob: k), 'w': got.$2, 'h': got.$3};
+  return {...fileCell(name, size: got.$1.length, blob: k), 'w': got.$2, 'h': got.$3, 'tone': got.$4};
 }
 
 void _letGo(Object? v) {
@@ -86,7 +88,7 @@ Future<Map<String, Object?>?> _pick(BuildContext context) async {
   }
 }
 
-void _unread(BuildContext context) => toast(context, tr('That image can\'t be read. Try a JPG or a PNG.', 'Esa imagen no se puede leer. Prueba con un JPG o un PNG.'));
+void _unread(BuildContext context) => toast(context, tr('That image can\'t be read. Try a JPG or a PNG.', 'Esa imagen no se puede leer. Prueba con un JPG o un PNG.'), bad: true);
 
 Future<bool> pasteCover(BuildContext context, Database db, DbRow r, DbProp p, {bool quiet = false}) async {
   final f = await pastedImage();
@@ -147,6 +149,8 @@ PhotoFrame coverFrame(String id) {
   return f.isCenter ? const PhotoFrame(0, -.35) : f;
 }
 
+int _step(double wide) => const [128, 384, 768].where((s) => s >= wide).firstOrNull ?? _side;
+
 class CoverFace extends StatelessWidget {
   const CoverFace({super.key, required this.value, required this.tone, this.seed = 0, this.main = false, this.radius = R.sm});
   final Object? value;
@@ -164,7 +168,7 @@ class CoverFace extends StatelessWidget {
       if (b != null && id is String && isImageName('${v['name']}')) {
         return LayoutBuilder(builder: (context, c) {
           final wide = max(c.maxWidth, c.maxHeight.isFinite ? c.maxHeight * .7 : 0) * MediaQuery.devicePixelRatioOf(context) * coverFrame(id).zoom * 1.3;
-          return FramedPhoto(id: id, image: ResizeImage.resizeIfNeeded(wide.isFinite ? wide.round().clamp(64, _side) : null, null, MemoryImage(b)), frame: coverFrame(id), banner: main, radius: radius);
+          return FramedPhoto(id: id, image: ResizeImage.resizeIfNeeded(_step(wide), null, MemoryImage(b)), frame: coverFrame(id), banner: main, radius: radius, meanwhile: v['tone'] is int ? Color(v['tone'] as int) : pigment(tone));
         });
       }
       if (v['path'] is String && !kIsWeb) return FileFace(name: '${v['name'] ?? ''}', path: v['path'] as String);

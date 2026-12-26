@@ -46,6 +46,7 @@ class _VeiledPhotoState extends State<VeiledPhoto> {
   void _load() {
     _stream?.removeListener(_listener);
     _stream = null;
+    _ink = null;
     _map = _seen[widget.image];
     _waited = _map == null;
     if (_waited) _stream = widget.image.resolve(createLocalImageConfiguration(context))..addListener(_listener);
@@ -91,7 +92,7 @@ class _VeiledPhotoState extends State<VeiledPhoto> {
             if (map != null) {
               final at = f.place(map.$2, box), text = widget.text(box);
               final own = _veil(map.$1, at, box, text, C.light), other = _veil(map.$1, at, box, text, !C.light);
-              final flips = own.weight - other.weight > (_ink == !C.light ? .12 : .28);
+              final flips = own.weight - other.weight > (_ink == !C.light ? .06 : .15);
               veil = flips ? other : own;
               _ink = veil.light;
             }
@@ -123,7 +124,7 @@ class HeaderVeil {
   static double _ease(double t) => t * t * t * (t * (t * 6 - 15) + 10);
 
   static HeaderVeil of(VeilMap map, Rect photo, Size box, Rect text, {required bool light}) {
-    final veil = light ? Lt.s1 : Dk.s1, limit = light ? _light : _dark;
+    final veil = light == C.light ? C.s1 : (light ? Lt.s1 : Dk.s1), limit = light ? _light : _dark;
     final dx = box.width / cols, dy = box.height / rows;
     int col(double x) => (x / dx).floor().clamp(0, cols - 1);
     int row(double y) => (y / dy).floor().clamp(0, rows - 1);
@@ -138,16 +139,21 @@ class HeaderVeil {
 
     int px(double x) => ((x - photo.left) / photo.width * VeilMap.cols).floor().clamp(0, VeilMap.cols - 1);
     int py(double y) => ((y - photo.top) / photo.height * VeilMap.rows).floor().clamp(0, VeilMap.rows - 1);
+    double luma(Color c) => .2126 * c.r + .7152 * c.g + .0722 * c.b;
+    final flat = luma(veil), apart = List.filled(w * h, 0.0);
     var need = List.filled(w * h, 0.0);
     for (var r = 0; r < h; r++) {
       for (var c = 0; c < w; c++) {
-        var most = 0.0;
+        var most = 0.0, tone = 0.0, n = 0;
         for (var y = py((r0 + r) * dy); y <= py((r0 + r + 1) * dy); y++) {
           for (var x = px((c0 + c) * dx); x <= px((c0 + c + 1) * dx); x++) {
             most = max(most, tile(x, y));
+            tone += (luma(map.high[y * VeilMap.cols + x]) + luma(map.low[y * VeilMap.cols + x])) / 2;
+            n++;
           }
         }
         need[r * w + c] = most;
+        apart[r * w + c] = (tone / n - flat).abs();
       }
     }
 
@@ -183,8 +189,8 @@ class HeaderVeil {
         out.add(most * (1 - _ease(far)));
       }
     }
-    for (final v in need) {
-      sum += v;
+    for (final (i, v) in need.indexed) {
+      sum += v * apart[i];
     }
     return HeaderVeil._(light, out, sum / need.length);
   }

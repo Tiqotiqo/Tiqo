@@ -12,6 +12,8 @@ class _TopicPage extends StatefulWidget {
 class _TopicPageState extends State<_TopicPage> {
   late final _note = TextEditingController(text: widget.t.note);
   final _noteFocus = FocusNode();
+  final _task = TextEditingController();
+  bool _showDone = false;
 
   _SubjectPageState get p => widget.p;
   Topic get t => widget.t;
@@ -28,6 +30,7 @@ class _TopicPageState extends State<_TopicPage> {
     closeSaves('topic:${t.id}');
     _note.dispose();
     _noteFocus.dispose();
+    _task.dispose();
     super.dispose();
   }
 
@@ -137,6 +140,43 @@ class _TopicPageState extends State<_TopicPage> {
           Align(alignment: Alignment.centerLeft, child: Builder(builder: (b) => Btn(tr('Add', 'Añadir'), icon: Ic.plus, pill: true, onTap: () => p.addMenu(p._below(b), topicId: t.id)))),
         ] else
           _ThingBoard(p: p, topicId: t.id, things: things, add: true),
+      ],
+      SizedBox(height: _gap(context)),
+      _tasks(),
+    ]);
+  }
+
+  Widget _tasks() {
+    final all = [for (final x in _tasksOf(s)) if (_TaskSpot.topic(s, x) == t.id) x];
+    final open = [for (final x in all) if (x.shownOpen) x]..sort((a, b) => (a.due ?? DateTime(9999)).compareTo(b.due ?? DateTime(9999)));
+    final done = [for (final x in all) if (x.isDone && !x.shownOpen) x]..sort((a, b) => (b.completedAt ?? b.updatedAt).compareTo(a.completedAt ?? a.updatedAt));
+    final left = open.where((x) => x.isOpen).length;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _SectionHead(
+        tr('Tasks', 'Tareas'),
+        meta: left == 0 ? null : '$left',
+        trailing: done.isEmpty ? null : _More(_showDone ? tr('Hide done', 'Ocultar hechas') : tr('${done.length} done', done.length == 1 ? '1 hecha' : '${done.length} hechas'), () => setState(() => _showDone = !_showDone)),
+      ),
+      Field(
+        key: const ValueKey('topic-task'),
+        controller: _task,
+        fill: pageFill(context),
+        dense: true,
+        icon: Ic.plus,
+        hint: _small(context) ? tr('New task', 'Nueva tarea') : tr('Something to do for ${t.name}: exercises 3 and 4 on Friday…', 'Algo que hacer de ${t.name}: ejercicios 3 y 4 el viernes…'),
+        onSubmit: (x) {
+          if (x.trim().isEmpty) return;
+          _newTask(s, x, at: 't:${t.id}');
+          haptic();
+          _task.clear();
+        },
+      ),
+      if (open.isNotEmpty) ...[const SizedBox(height: Sp.sm), p._tasksBox(open)],
+      if (_showDone && done.isNotEmpty) ...[
+        const SizedBox(height: Sp.lg),
+        Text(tr('Done', 'Hechas'), style: TextStyle(fontSize: Fs.sm, height: 1.3, fontWeight: FontWeight.w600, color: C.muted)),
+        const SizedBox(height: Sp.sm),
+        p._tasksBox(done),
       ],
     ]);
   }

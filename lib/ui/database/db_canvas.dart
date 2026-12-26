@@ -44,7 +44,7 @@ class _DbCanvasState extends State<DbCanvas> with SingleTickerProviderStateMixin
   Offset _pan = Offset.zero;
   double _zoom = 1, _z0 = 1;
   Size _view = Size.zero;
-  bool _ready = false, _moved = false, _due = false, _guessed = false;
+  bool _ready = false, _moved = false, _due = false, _guessed = false, _shown = true;
   VoidCallback? _step;
 
   String? _hot;
@@ -88,6 +88,7 @@ class _DbCanvasState extends State<DbCanvas> with SingleTickerProviderStateMixin
   }
 
   double _high(DbRow r, double wide) => _tall[r.id] ?? guessTall(db, view, r, wide);
+
   void _sized(String id, double h) {
     if (((_tall[id] ?? 0) - h).abs() < .5) return;
     _tall[id] = h;
@@ -162,7 +163,7 @@ class _DbCanvasState extends State<DbCanvas> with SingleTickerProviderStateMixin
 
   void _open() {
     final (z, pan) = _whole();
-    _zoom = max(z, .45);
+    _zoom = max(z, _view.width < 600 ? .75 : .45);
     _pan = z < _zoom ? const Offset(Sp.xl, Sp.xl) - spreadBounds(s, widget.rows, _high)!.topLeft * _zoom : pan;
   }
 
@@ -592,8 +593,7 @@ class _DbCanvasState extends State<DbCanvas> with SingleTickerProviderStateMixin
     );
   }
 
-  Widget _knot(DbLink l, Rect a, Rect b) {
-    final m = _Lines.middle(a, b);
+  Widget _knot(DbLink l, Offset m) {
     return Positioned(
       left: _o + m.dx,
       top: _o + m.dy,
@@ -623,6 +623,11 @@ class _DbCanvasState extends State<DbCanvas> with SingleTickerProviderStateMixin
     final shown = {for (final r in widget.rows) r.id: r};
     final top = [for (final r in widget.rows) if (_held.contains(r.id)) r], flat = [for (final r in widget.rows) if (!_held.contains(r.id) && _rect(r).overlaps(seen)) r];
     final links = [for (final l in s.links) if (shown[l.from] != null && shown[l.to] != null) (l, shown[l.from]!, shown[l.to]!)];
+    final cards = links.isEmpty ? const <Rect>[] : [for (final r in flat) _rect(r)];
+    final knots = [
+      for (final (l, a, b) in links)
+        if (_Lines.spot(_rect(a), _rect(b), cards, l.label.isEmpty ? const Size.square(10) : Size(min(180, 24 + l.label.length * 6.5), 24)) case final m when seen.contains(m)) (l, m),
+    ];
     final m = Matrix4.identity()
       ..translateByDouble(_pan.dx - _o * _zoom, _pan.dy - _o * _zoom, 0, 1)
       ..scaleByDouble(_zoom, _zoom, 1, 1);
@@ -695,27 +700,32 @@ class _DbCanvasState extends State<DbCanvas> with SingleTickerProviderStateMixin
               maxWidth: _o * 2,
               minHeight: _o * 2,
               maxHeight: _o * 2,
-              child: Transform(
-                transform: m,
-                child: Stack(clipBehavior: Clip.none, children: [
-                  for (final z in s.zones) if (zoneRect(z).overlaps(seen)) _zone(z, touch),
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: CustomPaint(
-                        painter: _Lines(
-                          () => [for (final (_, a, b) in links) (_rect(a), _rect(b))],
-                          () => _from == null || _tip == null || shown[_from] == null ? null : (_rect(shown[_from]!), _tip!),
-                          _guides,
-                          _m0 == null ? null : Rect.fromPoints(_m0!, _m1!),
-                          _zoom,
+              child: AnimatedOpacity(
+                opacity: _shown ? 1 : 0,
+                duration: reduceMotion || !_shown ? Duration.zero : Mo.fast,
+                child: Transform(
+                  transform: m,
+                  child: Stack(clipBehavior: Clip.none, children: [
+                    for (final z in s.zones) if (zoneRect(z).overlaps(seen)) _zone(z, touch),
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: CustomPaint(
+                          painter: _Lines(
+                            () => [for (final (_, a, b) in links) (_rect(a), _rect(b))],
+                            () => _from == null || _tip == null || shown[_from] == null ? null : (_rect(shown[_from]!), _tip!),
+                            _guides,
+                            _m0 == null ? null : Rect.fromPoints(_m0!, _m1!),
+                            _zoom,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  for (final (l, a, b) in links) if (seen.contains(_Lines.middle(_rect(a), _rect(b)))) _knot(l, _rect(a), _rect(b)),
-                  for (final r in flat) _card(r, touch),
-                  for (final r in top) _card(r, touch),
-                ]),
+                    for (final (l, m) in knots) if (l.label.isEmpty) _knot(l, m),
+                    for (final r in flat) _card(r, touch),
+                    for (final (l, m) in knots) if (l.label.isNotEmpty) _knot(l, m),
+                    for (final r in top) _card(r, touch),
+                  ]),
+                ),
               ),
             ),
           ),
@@ -767,7 +777,15 @@ class _DbCanvasState extends State<DbCanvas> with SingleTickerProviderStateMixin
   @override
   Widget build(BuildContext context) {
     final touch = touchUI(context), phone = MediaQuery.sizeOf(context).width < 600;
-    if (s.places.isEmpty && s.zones.isEmpty && widget.rows.isNotEmpty) _guessed = true;
+    if (s.places.isEmpty && s.zones.isEmpty && widget.rows.isNotEmpty) {
+      _guessed = true;
+      if (_tall.isEmpty) _shown = false;
+    }
+    if (!_shown) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_shown) setState(() => _shown = true);
+      });
+    }
     placeNew(s, widget.rows, _high);
     final side = widget.embedded || phone ? 0.0 : pageSide(context);
     final hint = widget.embedded ? null : _hint(touch);
@@ -896,9 +914,24 @@ class _Lines extends CustomPainter {
     return (p0, p0 + d0 * k, p3 + d3 * k, p3);
   }
 
-  static Offset middle(Rect a, Rect b) {
+  static Offset spot(Rect a, Rect b, Iterable<Rect> cards, Size text) {
     final (p0, p1, p2, p3) = _curve(a, b);
-    return (p0 + p1 * 3 + p2 * 3 + p3) / 8;
+    Offset at(double t) {
+      final u = 1 - t;
+      return p0 * (u * u * u) + p1 * (3 * u * u * t) + p2 * (3 * u * t * t) + p3 * (t * t * t);
+    }
+
+    var best = at(.5), least = double.infinity;
+    for (final t in const [.5, .42, .58, .34, .66, .26, .74, .18, .82]) {
+      final box = Rect.fromCenter(center: at(t), width: text.width, height: text.height);
+      var over = 0.0;
+      for (final c in cards) {
+        if (c.overlaps(box)) over += c.intersect(box).size.width * c.intersect(box).size.height;
+      }
+      if (over == 0) return at(t);
+      if (over < least) (best, least) = (at(t), over);
+    }
+    return best;
   }
 
   @override

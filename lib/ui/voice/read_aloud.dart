@@ -10,6 +10,7 @@ import '../../data/vault.dart';
 import '../../logic/spoken.dart';
 import '../kit.dart';
 import '../mascot.dart';
+import '../notes/ref_things.dart';
 import 'speech.dart';
 
 export '../../logic/spoken.dart' show SpokenPart, spokenLang, spokenParts;
@@ -19,7 +20,8 @@ String? spokenName(String kind, String id) {
   return switch (kind) {
     'book' => v.books[id]?.title,
     'db' => v.dbs[id]?.name,
-    _ => v.boards[id]?.title ?? v.sketches[id]?.title,
+    'sketch' || 'board' => v.boards[id]?.title ?? v.sketches[id]?.title,
+    _ => refThing(kind, id)?.name,
   };
 }
 

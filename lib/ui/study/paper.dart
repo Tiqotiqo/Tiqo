@@ -34,7 +34,7 @@ class Paper {
   static Paper get now {
     final s = AppState.instance;
     final r = s.setting<String>(_rule, ''), t = s.setting<String>(_tone, '');
-    return Paper(PaperRule.values.asNameMap()[r] ?? PaperRule.grid, PaperTone.values.asNameMap()[t] ?? (C.light ? PaperTone.cream : PaperTone.slate));
+    return Paper(PaperRule.values.asNameMap()[r] ?? PaperRule.grid, PaperTone.values.asNameMap()[t] ?? (C.light ? PaperTone.white : PaperTone.slate));
   }
 
   static Paper watch(BuildContext context) {

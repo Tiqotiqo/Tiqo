@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/icons.dart';
+import '../../app/lang.dart';
 import '../../app/native/win_native.dart' show isDesktop;
 import '../dots.dart' show pigment;
 import '../../logic/office.dart' show officeExts;
@@ -41,7 +42,7 @@ String fileName(String path) => path.split(RegExp(r'[\\/]')).last;
   return (Ic.file, C.muted);
 }
 
-String fmtSize(int b) => b < 1024 ? '$b B' : b < 1 << 20 ? '${(b / 1024).toStringAsFixed(0)} KB' : '${(b / (1 << 20)).toStringAsFixed(1)} MB';
+String fmtSize(int b) => b < 1024 ? '$b B' : b < 1 << 20 ? '${(b / 1024).toStringAsFixed(0)} KB' : '${(b / (1 << 20)).toStringAsFixed(1).replaceFirst('.', tr('.', ','))} MB';
 
 String kindOf(String name) {
   final e = fileExt(name);

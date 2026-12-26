@@ -1,6 +1,7 @@
 import '../app/lang.dart';
 import 'note_blocks.dart';
 import 'note_columns.dart';
+import 'note_refs.dart';
 import 'spoken_math.dart';
 
 class SpokenPart {
@@ -127,7 +128,7 @@ class _Speaker {
     if (t.startsWith('|')) t = t.substring(1);
     if (t.endsWith('|') && !t.endsWith(r'\|')) t = t.substring(0, t.length - 1);
     final safe = t.replaceAllMapped(RegExp(r'\[\[[^\]]*\]\]|`[^`]*`|\\\|'), (m) => m[0]!.replaceAll('|', '\u0001'));
-    return [for (final c in safe.split('|')) c.replaceAll('\u0001', '|').trim()];
+    return [for (final c in safe.split('|')) c.replaceAll('\u0001', '|').replaceAll(r'\|', '|').trim()];
   }
 
   List<String> _table(String s) {
@@ -148,7 +149,7 @@ class _Speaker {
   List<String> _quote(String s) {
     final box = QuoteBox.parse(s);
     if (box == null) return blocks([for (final l in s.split(_break)) l.replaceFirst(RegExp(r'^\s*> ?'), '')].join('\n'));
-    if (box.columns) return blocks(box.body.replaceAll(RegExp(r'^[ \t]*-{3,}[ \t]*$', multiLine: true), '\n---\n'));
+    if (box.columns) return [for (final c in NoteColumns.of(box.title, box.body).cols) ...blocks(c.text)];
     final title = inline(box.title);
     return [_sayable(title) ? title : _callout(box.kind), ...blocks(box.body)];
   }
@@ -202,14 +203,14 @@ class _Speaker {
     final inside = RegExp(r'!\[\[([^\]]*)\]\]').firstMatch(s)?[1] ?? s;
     final target = inside.split('|').first.trim();
     if (_picture.hasMatch(target)) return w('Imagen', 'Image');
-    final file = RegExp(r'\.[A-Za-z0-9]{2,5}$').hasMatch(target);
+    final file = RegExp(r'\.[A-Za-z0-9]{2,5}$').hasMatch(target.split('#').first);
     return '${file ? w('Archivo', 'File') : w('Nota incrustada', 'Embedded note')}: ${inline(_target(target))}';
   }
 
   String _target(String t) {
     final p = t.split('#');
     final name = p.first.split(RegExp(r'[/\\]')).last.replaceFirst(RegExp(r'\.[A-Za-z0-9]{2,5}$'), '');
-    return [name, ...p.skip(1)].map((x) => x.replaceFirst('^', '').trim()).where((x) => x.isNotEmpty).join(', ');
+    return [name, ...p.skip(1)].map((x) => x.replaceFirst('^', '').replaceFirstMapped(RegExp(r'^(?:page|pag|página|p)=(\d+)$'), (m) => '${w('página', 'page')} ${m[1]}').trim()).where((x) => x.isNotEmpty).join(', ');
   }
 
   String _site(String url) => w('enlace a ', 'link to ') + (Uri.tryParse(url)?.host.replaceFirst('www.', '') ?? '');
@@ -236,6 +237,7 @@ class _Speaker {
         })
         .replaceAllMapped(RegExp(r'\[\[([^\]|]*)(?:\|([^\]]*))?\]\]'), (m) => m[2]?.trim().isNotEmpty == true ? m[2]! : _target(m[1]!))
         .replaceAll(RegExp(r'\[\^[^\]\s]+\]'), '')
+        .replaceAllMapped(refRe, (m) => _ref(m[2]!, refRawId(m[3]!), m[1]!, m[4] ?? ''))
         .replaceAllMapped(RegExp(r'\[([^\]]*)\]\((?:[^()]|\([^()]*\))*\)'), (m) => m[1]!)
         .replaceAllMapped(RegExp(r'\[([^\]]+)\]\[[^\]]*\]'), (m) => m[1]!)
         .replaceAllMapped(RegExp(r'\b(?:https?://|www\.)[^\s)>\]]*[^\s)>\].,;:!?]'), (m) => _site(m[0]!.startsWith('www') ? 'https://${m[0]}' : m[0]!))
@@ -257,6 +259,13 @@ class _Speaker {
     return t.replaceAll(RegExp(r'\s+'), ' ').replaceAllMapped(RegExp(r'\s+([.,;:!?)])'), (m) => m[1]!).replaceAll(RegExp(r',(?:\s*,)+'), ',').replaceAll(RegExp(r'^[\s,;:.]+'), '').trim();
   }
 
+  String _ref(String kind, String id, String label, String mark) => switch (kind) {
+        'timer' => w('$id minutos', '$id minutes'),
+        'progress' => w('$id por ciento', '$id percent'),
+        _ when refNameOf(mark) == RefName.live => nameOf?.call(kind, id) ?? label,
+        _ => label,
+      };
+
   static final _emoji = RegExp(r'[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{2300}-\u{23FF}\u{25A0}-\u{25FF}\u{E0020}-\u{E007F}\u{FE0E}\u{FE0F}\u{200D}\u{20E3}]', unicode: true);
 
   String _inlineCode(String c) {
@@ -267,19 +276,21 @@ class _Speaker {
   }
 
   String _signs(String s) => s
+      .replaceAllMapped(RegExp(r'\b([CF])#(?![\p{L}\p{N}])', unicode: true), (m) => '${m[1]} sharp')
       .replaceAllMapped(RegExp(r'\b(km|m|cm|kg|g|mg|l)/(h|s|min|m|l)\b(\^?[2²])?'), (m) => '${_unit[m[1]] ?? m[1]} ${w('por', 'per')} ${_per(m[2]!)}${m[3] == null ? '' : w(' al cuadrado', ' squared')}')
       .replaceAllMapped(RegExp(r'\b(\d{4})-(\d\d)-(\d\d)\b|\b(\d{1,2})/(\d{1,2})/(\d{4})\b'), (m) => _date(m[1] ?? m[6]!, int.parse(m[2] ?? m[5]!), int.parse(m[3] ?? m[4]!)))
       .replaceAllMapped(RegExp(r'(\d)\s*/\s*(?=\d)'), (m) => '${m[1]} ${w('de', 'of')} ')
-      .replaceAllMapped(RegExp(r'\s*(?:<?[-=]+>|[→⇒➜⟶])\s*'), (m) => ', ')
-      .replaceAll(RegExp(r'\s*(?:<[-=]+|[←⇐])\s*'), ', ')
+      .replaceAllMapped(RegExp(r'\s*(?:<?[-=]+>|[→⇒➜⟶↔⇔⟷])\s*'), (m) => ', ')
+      .replaceAll(RegExp(r'\s*(?:<-+|<==+|[←⇐])\s*'), ', ')
       .replaceAllMapped(RegExp(r'~~|==|\*+|(?<![\p{L}\p{N}])_+|_+(?![\p{L}\p{N}])', unicode: true), (m) => '')
-      .replaceAllMapped(RegExp(r'(?<=[\p{L}\p{N})])\s+=\s+|(?<=[\p{L}\p{N}])=(?=[\p{L}\p{N}])', unicode: true), (m) => ' ${w('igual a', 'equals')} ')
+      .replaceAllMapped(RegExp(r'(?<=[\p{L}\p{N})²³])\s*(!=|<=|>=|=)\s*(?=[\p{L}\p{N}(\-])', unicode: true), (m) => ' ${switch (m[1]) { '!=' => w('distinto de', 'not equal to'), '<=' => w('menor o igual que', 'at most'), '>=' => w('mayor o igual que', 'at least'), _ => w('igual a', 'equals') }} ')
+      .replaceAllMapped(RegExp(r'(?<=[\p{L}\p{N})])\^\(?(-?[\p{L}\p{N}]+)\)?', unicode: true), (m) => m[1] == '2' ? w(' al cuadrado', ' squared') : w(' elevado a ${m[1]}', ' to the ${m[1]}'))
       .replaceAll(RegExp(r'\s+≈\s*|≈'), ' ${w('aproximadamente', 'about')} ')
       .replaceAll(RegExp(r'≠'), ' ${w('distinto de', 'not equal to')} ')
       .replaceAll(RegExp(r'≤'), ' ${w('menor o igual que', 'at most')} ')
       .replaceAll(RegExp(r'≥'), ' ${w('mayor o igual que', 'at least')} ')
-      .replaceAllMapped(RegExp(r'\s<\s*(?=[\p{L}\p{N}])', unicode: true), (m) => ' ${w('menor que', 'less than')} ')
-      .replaceAllMapped(RegExp(r'\s>\s*(?=[\p{L}\p{N}])', unicode: true), (m) => ' ${w('mayor que', 'greater than')} ')
+      .replaceAllMapped(RegExp(r'\s<\s*(?=[\p{L}\p{N}])|(?<=[\p{L}\p{N}])<(?=[\d\-])', unicode: true), (m) => ' ${w('menor que', 'less than')} ')
+      .replaceAllMapped(RegExp(r'\s>\s*(?=[\p{L}\p{N}])|(?<=[\p{L}\p{N}])>(?=[\d\-])', unicode: true), (m) => ' ${w('mayor que', 'greater than')} ')
       .replaceAll(RegExp(r'\s*[×]\s*'), ' ${w('por', 'times')} ')
       .replaceAll(RegExp(r'\s\+\s'), ' ${w('más', 'plus')} ')
       .replaceAll(RegExp(r'\s*&\s*'), ' ${w('y', 'and')} ')

@@ -69,7 +69,7 @@ class KnowLoad extends ChangeNotifier {
 Future<void> addKnowledge(BuildContext context, Project p, List<(String, Future<Uint8List?> Function())> list) async {
   if (list.isEmpty) return;
   final bad = await KnowLoad.instance.add(p, list);
-  if (bad.isNotEmpty && context.mounted) toast(context, bad.length == 1 ? bad.first : tr('${bad.first} And ${bad.length - 1} more.', '${bad.first} Y ${bad.length - 1} más.'));
+  if (bad.isNotEmpty && context.mounted) toast(context, bad.length == 1 ? bad.first : tr('${bad.first} And ${bad.length - 1} more.', '${bad.first} Y ${bad.length - 1} más.'), bad: true);
 }
 
 Future<void> pickKnowledge(BuildContext context, Project p) async {

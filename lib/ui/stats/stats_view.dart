@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../../app/icons.dart';
 import '../../app/nav.dart';
+import '../../app/nav_place.dart';
 import '../../app/theme.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart';
@@ -36,7 +37,14 @@ class StatsView extends StatefulWidget {
   State<StatsView> createState() => _StatsViewState();
 }
 
-class _StatsViewState extends State<StatsView> {
+class _StatsViewState extends State<StatsView> with KeepsPlace {
+  @override
+  Dest get section => Dest.stats;
+  @override
+  Object? readPlace() => _days;
+  @override
+  void restorePlace(Object place) => _days = place as int;
+
   int _days = 7;
   bool _allDone = false, _focus = false;
   late final _scroll = ScrollController(initialScrollOffset: StatsView.debugScroll);
@@ -473,9 +481,13 @@ class _Part extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-          Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, letterSpacing: -.4, color: C.text))),
-          if (meta != null) ...[const SizedBox(width: Sp.md), Text(meta!, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.faint, fontFeatures: _tab))],
+        Wrap(spacing: Sp.md, crossAxisAlignment: WrapCrossAlignment.end, children: [
+          Text(title, style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, letterSpacing: -.4, color: C.text)),
+          if (meta != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 2),
+              child: Text(meta!, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.faint, fontFeatures: _tab)),
+            ),
         ]),
         const SizedBox(height: Sp.sm),
         child,

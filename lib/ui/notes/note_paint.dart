@@ -14,10 +14,10 @@ import 'note_md.dart' show openNoteLink;
 import 'note_refs.dart' show refSpan;
 import 'tiqo_stickers.dart';
 
-final _seen = <(int, bool), Color>{};
+final _seen = <(int, Color), Color>{};
 
-Color inkOn(Color c) => _seen.putIfAbsent((c.toARGB32(), C.light), () {
-      final h = HSLColor.fromColor(c), paper = (C.light ? Lt.s7 : Dk.s7).computeLuminance();
+Color inkOn(Color c) => _seen.putIfAbsent((c.toARGB32(), C.s7), () {
+      final h = HSLColor.fromColor(c), paper = C.s7.computeLuminance();
       var l = h.lightness, out = c;
       double ratio() {
         final a = out.computeLuminance(), hi = a > paper ? a : paper, lo = a > paper ? paper : a;

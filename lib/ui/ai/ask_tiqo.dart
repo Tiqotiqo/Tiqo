@@ -36,8 +36,8 @@ class _FromTiqo extends RawDialogRoute<void> {
           barrierLabel: tr('Close', 'Cerrar'),
           barrierColor: Colors.transparent,
           transitionDuration: Mo.panel,
-          pageBuilder: (_, _, _) => themes.wrap(CustomSingleChildLayout(
-            delegate: _Beside(from),
+          pageBuilder: (ctx, _, _) => themes.wrap(CustomSingleChildLayout(
+            delegate: _Beside(from, MediaQuery.devicePixelRatioOf(ctx)),
             child: Material(
               color: Colors.transparent,
               child: child,
@@ -65,8 +65,9 @@ class _FromTiqo extends RawDialogRoute<void> {
 }
 
 class _Beside extends SingleChildLayoutDelegate {
-  _Beside(this.pet);
+  _Beside(this.pet, this.ratio);
   final Rect pet;
+  final double ratio;
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints c) => BoxConstraints(maxWidth: 440, minWidth: 440, maxHeight: (c.maxHeight - Sp.xl).clamp(0, 640 + TiqoPanel.lift)).enforce(c.loosen());
@@ -74,9 +75,10 @@ class _Beside extends SingleChildLayoutDelegate {
   @override
   Offset getPositionForChild(Size size, Size child) {
     double fit(double v, double max) => v.clamp(Sp.md, max < Sp.md ? Sp.md : max).toDouble();
-    return Offset(fit(pet.left - Sp.sm, size.width - child.width - Sp.md), fit(pet.bottom - child.height, size.height - child.height - Sp.md));
+    double snap(double v) => (v * ratio).roundToDouble() / ratio;
+    return Offset(snap(fit(pet.left - Sp.sm, size.width - child.width - Sp.md)), snap(fit(pet.bottom - child.height, size.height - child.height - Sp.md)));
   }
 
   @override
-  bool shouldRelayout(_Beside o) => o.pet != pet;
+  bool shouldRelayout(_Beside o) => o.pet != pet || o.ratio != ratio;
 }

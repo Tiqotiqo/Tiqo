@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/painting.dart';
 import 'package:rough_flutter/rough_flutter.dart';
 
@@ -5,6 +7,7 @@ import '../../core/elements/elements.dart'
     as core
     show Element, FillStyle, StrokeStyle;
 import '../../core/elements/elements.dart' hide Element, FillStyle, StrokeStyle;
+import '../../core/math/math.dart';
 
 /// Maps core [Element] string-based properties to Flutter/rough_flutter types.
 ///
@@ -115,6 +118,33 @@ class DrawStyle {
   /// Creates a configured rough_flutter [Generator].
   Generator toGenerator() {
     return Generator(toDrawConfig(), toFiller());
+  }
+
+  ///
+  Drawable ellipse(Bounds b) {
+    final shape = toGenerator().ellipse(
+      b.center.x,
+      b.center.y,
+      b.size.width,
+      b.size.height,
+    );
+    if (fillStyle == core.FillStyle.solid) return shape;
+    final drawn = [for (final op in shape.sets.last.ops) op.data.last];
+    if (drawn.isEmpty) return shape;
+    final xs = drawn.map((p) => p.x), ys = drawn.map((p) => p.y);
+    final left = xs.reduce(math.min), right = xs.reduce(math.max);
+    final top = ys.reduce(math.min), bottom = ys.reduce(math.max);
+    final rx = math.max((right - left - strokeWidth) / 2, 0.0);
+    final ry = math.max((bottom - top - strokeWidth) / 2, 0.0);
+    const steps = 72;
+    shape.sets[0] = toFiller().fill([
+      for (var i = 0; i < steps; i++)
+        PointD(
+          (left + right) / 2 + rx * math.cos(i * 2 * math.pi / steps),
+          (top + bottom) / 2 + ry * math.sin(i * 2 * math.pi / steps),
+        ),
+    ]);
+    return shape;
   }
 
   /// Parses a color string (hex or 'transparent') into a [Color].

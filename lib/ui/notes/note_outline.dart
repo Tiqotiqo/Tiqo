@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../app/lang.dart';
 import '../../logic/note_blocks.dart';
-import '../common.dart';
 import '../kit.dart';
 import 'note_face.dart' show plainLine;
 

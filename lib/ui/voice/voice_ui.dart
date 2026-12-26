@@ -50,9 +50,15 @@ class _AudioBlockState extends State<AudioBlock> with TickerProviderStateMixin {
 
   late final _amp = AnimationController.unbounded(vsync: this, value: 0);
   late final _icon = AnimationController(vsync: this, duration: const Duration(milliseconds: 280));
-  late final Ticker _clock = createTicker(_tick);
+  late final Ticker _clock;
   double _phase = 0;
   Duration _last = Duration.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    _clock = createTicker(_tick);
+  }
 
   void _tick(Duration d) {
     final dt = (d - _last).inMicroseconds / 1e6;

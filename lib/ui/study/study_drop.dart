@@ -96,7 +96,7 @@ class _DropZoneState extends State<_DropZone> {
     }
     if (!mounted) return;
     if (files.isEmpty && heavy.isEmpty) {
-      toast(context, tr('Couldn\'t read that. Drop files, not folders.', 'No se ha podido leer. Suelta archivos, no carpetas.'));
+      toast(context, tr('Couldn\'t read that. Drop files, not folders.', 'No se ha podido leer. Suelta archivos, no carpetas.'), bad: true);
       return;
     }
     if (widget.onFiles != null) return widget.onFiles!(files, topic, heavy);

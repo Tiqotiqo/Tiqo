@@ -293,6 +293,6 @@ Future<void> exportNotePdf(BuildContext context, Note n) async {
     final path = await FilePicker.platform.saveFile(fileName: name, bytes: bytes);
     if (path != null && context.mounted) toast(context, tr('PDF saved', 'PDF guardado'));
   } catch (_) {
-    if (context.mounted) toast(context, tr('Couldn\'t make the PDF', 'No se pudo crear el PDF'));
+    if (context.mounted) toast(context, tr('Couldn\'t make the PDF', 'No se pudo crear el PDF'), bad: true);
   }
 }

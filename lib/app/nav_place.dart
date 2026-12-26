@@ -62,6 +62,28 @@ class _PageSpotState extends State<PageSpot> {
   Widget build(BuildContext context) => widget.child;
 }
 
+mixin KeepsPlace<W extends StatefulWidget> on State<W> {
+  Dest get section;
+  bool get keeps => true;
+  Object? readPlace();
+  void restorePlace(Object place);
+
+  @override
+  void initState() {
+    super.initState();
+    final nav = Nav.instance;
+    if (!keeps || nav.dest != section) return;
+    if (nav.cameBack(section)?.place case final Object p) restorePlace(p);
+    nav.keepPlace(section, readPlace);
+  }
+
+  @override
+  void dispose() {
+    Nav.instance.dropPlace(section, readPlace);
+    super.dispose();
+  }
+}
+
 mixin OpensInside<W extends StatefulWidget> on State<W> {
   Dest get section;
 

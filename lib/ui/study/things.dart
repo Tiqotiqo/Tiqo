@@ -767,7 +767,7 @@ extension _ThingActs on _SubjectPageState {
     if (t.lost) return toast(context, tr('It was deleted. You can remove it from here.', 'Se borró. Puedes quitarlo de aquí.'));
     switch (i.kind) {
       case 'link':
-        if (!await openExternal(i.ref) && mounted) toast(context, tr('Couldn\'t open the link', 'No se pudo abrir el enlace'));
+        if (!await openExternal(i.ref) && mounted) toast(context, tr('Couldn\'t open the link', 'No se pudo abrir el enlace'), bad: true);
       case 'book':
         openBook(i.ref);
       case 'sketch':

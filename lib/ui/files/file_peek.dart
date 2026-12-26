@@ -121,7 +121,7 @@ class _MdFileState extends State<MdFile> {
     widget.onBytes(_bytes);
     if (bad == null) return;
     setState(_read);
-    toast(context, bad);
+    toast(context, bad, bad: true);
   }
 
   static String _links(NoteBlock b) => rawBlock(b)
@@ -179,7 +179,11 @@ class _ReadOnly extends StatelessWidget {
           child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: Sp.sm, runSpacing: Sp.xs, children: [
             Icon(Ic.lock, size: 14, color: C.faint),
             Text(tr('Read only: the boxes can\'t be ticked here.', 'Solo lectura: aquí las casillas no se marcan.'), style: TextStyle(fontSize: Fs.sm, color: C.faint, fontWeight: FontWeight.w500)),
-            if (onVault != null) Btn(tr('Send to the vault', 'Pasar a la bóveda'), dense: true, ghost: true, onTap: onVault),
+            if (onVault != null)
+              Padding(
+                padding: EdgeInsets.only(left: MediaQuery.sizeOf(context).width < 600 ? 14 + Sp.sm - Sp.md : 0),
+                child: Btn(tr('Send to the vault', 'Pasar a la bóveda'), dense: true, ghost: true, onTap: onVault),
+              ),
           ]),
         ),
       );
@@ -321,7 +325,7 @@ class _FilePeekState extends State<FilePeek> {
     if (size > 60 << 20) return toast(context, tr('Too big to open from here', 'Demasiado grande para abrirlo desde aquí'));
     final b = await compute(_unzip, (widget.bytes, path));
     if (!mounted) return;
-    b == null ? toast(context, tr('Couldn\'t open it: it may have a password', 'No se pudo abrir: puede tener contraseña')) : widget.onOpen(fileName(path), b);
+    b == null ? toast(context, tr('Couldn\'t open it: it may have a password', 'No se pudo abrir: puede tener contraseña'), bad: true) : widget.onOpen(fileName(path), b);
   }
 }
 

@@ -49,13 +49,14 @@ class _TimeGridState extends State<_TimeGrid> {
   double _pull = 0;
 
   DateTime? _drawDay;
-  int _drawFrom = 0;
+  int _drawFrom = 0, _drawTap = 0;
   Offset _drawDown = Offset.zero, _drawAt = Offset.zero;
 
   void _drawStart(DateTime d, Offset local, Offset global) {
     _drawDay = d;
     _drawDown = _drawAt = global;
-    _drawFrom = ((local.dy / hourH * 60 / _step).floor() * _step).clamp(0, _dayMin - _step);
+    _drawTap = _snap(local.dy, floor: true);
+    _drawFrom = _snap(local.dy).clamp(0, _dayMin);
   }
 
   void _draw(Offset global) {
@@ -64,8 +65,8 @@ class _TimeGridState extends State<_TimeGrid> {
     if (d == null || box == null) return;
     _drawAt = global;
     final to = _snap(box.globalToLocal(global).dy).clamp(0, _dayMin);
-    final a = min(_drawFrom, to), b = max(to < _drawFrom ? _drawFrom + _step : _drawFrom, to);
-    _show(_Live(d, a, max(_step, b - a)));
+    final len = max(_step, (to - _drawFrom).abs());
+    _show(_Live(d, min(min(_drawFrom, to), _dayMin - len), len));
   }
 
   void _drawEnd() {
@@ -73,7 +74,7 @@ class _TimeGridState extends State<_TimeGrid> {
     _near(null);
     _drawDay = null;
     if (d == null || l == null) return;
-    if (l.len <= _step && (_drawAt - _drawDown).distance < 8) return _propose(d, _drawFrom);
+    if (l.len <= _step && (_drawAt - _drawDown).distance < 8) return _propose(d, _drawTap);
     _create(d, l.from, l.len);
   }
 
@@ -266,7 +267,7 @@ class _TimeGridState extends State<_TimeGrid> {
               ]),
             ),
           if (!widget.bare) const SizedBox(height: Sp.xs),
-          if (!phone) Padding(padding: EdgeInsets.only(left: widget.bare ? Sp.md : gutter), child: const _DrawHint()),
+          if (!phone && !widget.bare) Padding(padding: EdgeInsets.only(left: gutter), child: const _DrawHint()),
           Expanded(
             key: _view,
             child: EdgeFade(

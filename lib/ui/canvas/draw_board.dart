@@ -208,7 +208,7 @@ class _DrawBoardState extends State<DrawBoard> {
       await _save();
       if (mounted) toast(context, tr('Drawing imported', 'Dibujo importado'));
     } catch (e) {
-      if (mounted) toast(context, tr('Couldn\'t open: $e', 'No se pudo abrir: $e'));
+      if (mounted) toast(context, tr('Couldn\'t open: $e', 'No se pudo abrir: $e'), bad: true);
     }
   }
 
@@ -233,7 +233,7 @@ class _DrawBoardState extends State<DrawBoard> {
     try {
       await _c.importImage(f!.bytes!, f.name, _c.room);
     } catch (_) {
-      if (mounted) toast(context, tr('Couldn\'t open that image', 'No se pudo abrir esa imagen'));
+      if (mounted) toast(context, tr('Couldn\'t open that image', 'No se pudo abrir esa imagen'), bad: true);
     }
   }
 

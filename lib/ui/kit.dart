@@ -1879,61 +1879,6 @@ class Kbd extends StatelessWidget {
 
 bool get reduceMotion => AppState.instance.reduceMotion;
 
-enum IconMotion { none, tilt, swing, lift, spin, pop, rise }
-
-class MotionIcon extends StatefulWidget {
-  const MotionIcon(this.icon, {super.key, required this.hovered, this.motion = IconMotion.pop, this.size = 20, this.color});
-  final IconData icon;
-  final bool hovered;
-  final IconMotion motion;
-  final double size;
-  final Color? color;
-
-  static bool get enabled => AppState.instance.setting('iconMotion', true) && !AppState.instance.reduceMotion;
-
-  @override
-  State<MotionIcon> createState() => _MotionIconState();
-}
-
-class _MotionIconState extends State<MotionIcon> with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 520));
-
-  @override
-  void didUpdateWidget(MotionIcon old) {
-    super.didUpdateWidget(old);
-    if (widget.hovered && !old.hovered && widget.motion != IconMotion.none && MotionIcon.enabled) _c.forward(from: 0);
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final icon = Icon(widget.icon, size: widget.size, color: widget.color);
-    return AnimatedBuilder(
-      animation: _c,
-      child: icon,
-      builder: (context, child) {
-        final t = _c.value;
-        if (t == 0 || t == 1) return child!;
-        final s = sin(pi * Mo.enter.transform(t));
-        return switch (widget.motion) {
-          IconMotion.tilt => Transform.rotate(angle: -.2 * s, child: child),
-          IconMotion.swing => Transform.rotate(angle: sin(t * pi * 3) * (1 - t) * .28, alignment: Alignment.topCenter, child: child),
-          IconMotion.lift => Transform.translate(offset: Offset(0, -2.5 * s), child: child),
-          IconMotion.spin => Transform.rotate(angle: .7 * s, child: child),
-          IconMotion.pop => Transform.scale(scale: 1 + .14 * s, child: child),
-          IconMotion.rise => Transform.scale(scaleY: 1 + .2 * s, alignment: Alignment.bottomCenter, child: child),
-          IconMotion.none => child!,
-        };
-      },
-    );
-  }
-}
-
 class NewTile extends StatefulWidget {
   const NewTile({super.key, required this.label, required this.onTap, this.sub, this.compact = false, this.row = false});
   final String label;

@@ -68,8 +68,7 @@ class _HomeTab extends StatelessWidget {
   Widget _talk(BuildContext context, int cards) {
     final s = p.s;
     final now = DateTime.now();
-    final today = dateOnly(now);
-    final week = [for (var i = 0; i < 7; i++) s.log[dayKey(addDays(today, -i))] ?? 0].fold<int>(0, (a, b) => a + b);
+    final week = studiedThisWeek(s, now);
     final avg = s.average;
     final next = nextUngraded(s.exams);
     final need = s.goal == null || next == null ? null : needInNext(s.exams, next, s.goal!);

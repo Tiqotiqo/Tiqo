@@ -121,6 +121,11 @@ extension _Topics on _SubjectPageState {
   Widget _topicList(Color c) {
     if (s.topics.isEmpty) return ListView(padding: _pad, children: [_FirstTopics(this)]);
     final all = StudyCards.of(s);
+    final todo = <String, int>{};
+    for (final t in _tasksOf(s)) {
+      final at = t.isOpen ? _TaskSpot.topic(s, t) : null;
+      if (at != null) todo[at] = (todo[at] ?? 0) + 1;
+    }
     final next = studyPicks([s], const [], DateTime.now()).where((p) => p.topic != null).firstOrNull;
     final r = BorderRadius.circular(_rowR(context));
     return ListView(padding: _pad, children: [
@@ -155,7 +160,7 @@ extension _Topics on _SubjectPageState {
                 key: ValueKey(t.id),
                 duration: Mo.fast,
                 decoration: BoxDecoration(color: _dropTopic == t.id ? _tint(c, .24, C.s3) : Colors.transparent, borderRadius: r),
-                child: KeyedSubtree(key: _rowKeys[t.id] ??= GlobalKey(), child: _TopicRow(p: this, t: t, index: i, color: c, things: _thingsIn(s, t.id, cards: all), next: next?.topic == t ? next!.why : null)),
+                child: KeyedSubtree(key: _rowKeys[t.id] ??= GlobalKey(), child: _TopicRow(p: this, t: t, index: i, color: c, things: _thingsIn(s, t.id, cards: all), tasks: todo[t.id] ?? 0, next: next?.topic == t ? next!.why : null)),
               ),
           ],
         ),
@@ -231,7 +236,7 @@ class _FirstTopics extends StatelessWidget {
     final say = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(tr('A topic is a folder for one part of the course', 'Un tema es una carpeta para una parte del curso'), style: TextStyle(fontSize: small ? Fs.xl : Fs.x2, height: 1.25, fontWeight: FontWeight.w700, letterSpacing: -.5, color: C.text)),
       const SizedBox(height: Sp.sm),
-      Text(tr('Keep everything about it together: PDFs, photos of the book, notes, links and cards. Mark how you are doing and you\'ll know what to study next.', 'Junta dentro todo lo suyo: PDF, fotos del libro, apuntes, enlaces y tarjetas. Marca cómo lo llevas y sabrás qué toca estudiar.'), style: TextStyle(fontSize: Fs.md, height: 1.5, fontWeight: FontWeight.w500, color: C.muted)),
+      Text(tr('Keep everything about it together: PDFs, photos of the book, notes, links, cards and tasks. Mark how you are doing and you\'ll know what to study next.', 'Junta dentro todo lo suyo: PDF, fotos del libro, apuntes, enlaces, tarjetas y tareas. Marca cómo lo llevas y sabrás qué toca estudiar.'), style: TextStyle(fontSize: Fs.md, height: 1.5, fontWeight: FontWeight.w500, color: C.muted)),
       const SizedBox(height: Sp.lg),
       Wrap(spacing: Sp.lg, runSpacing: Sp.sm, children: [
         for (var i = 0; i < 4; i++)
@@ -271,12 +276,13 @@ class _FirstTopics extends StatelessWidget {
 }
 
 class _TopicRow extends StatelessWidget {
-  const _TopicRow({required this.p, required this.t, required this.index, required this.color, required this.things, this.next});
+  const _TopicRow({required this.p, required this.t, required this.index, required this.color, required this.things, required this.tasks, this.next});
   final _SubjectPageState p;
   final Topic t;
   final int index;
   final Color color;
   final List<_Thing> things;
+  final int tasks;
 
   final String? next;
 
@@ -284,8 +290,8 @@ class _TopicRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final touch = touchUI(context), small = _small(context), st = t.status.clamp(0, 3);
     const fig = [FontFeature.tabularFigures()];
-    final inside = things.isEmpty ? (t.note.isEmpty ? tr('Empty for now', 'Vacío de momento') : plainLine(t.note.split('\n').first)) : _inside(things);
-    final sub = [if (small) topicStates[st], inside, if (t.exercises > 0) tr('${t.exercisesOk} of ${t.exercises} exercises', '${t.exercisesOk} de ${t.exercises} ejercicios')].join(' · ');
+    final inside = things.isEmpty ? (t.note.isEmpty ? (tasks > 0 ? '' : tr('Empty for now', 'Vacío de momento')) : plainLine(t.note.split('\n').first)) : _inside(things);
+    final sub = [if (small) topicStates[st], if (inside.isNotEmpty) inside, if (tasks > 0) tr('$tasks to do', tasks == 1 ? '1 tarea' : '$tasks tareas'), if (t.exercises > 0) tr('${t.exercisesOk} of ${t.exercises} exercises', '${t.exercisesOk} de ${t.exercises} ejercicios')].join(' · ');
     final faces = small ? const <_Thing>[] : [for (final x in things) if (!x.lost && const {'photo', 'doc', 'book', 'sketch'}.contains(x.kind)) x].take(3).toList();
     final mark = Tooltip(
       message: '${topicStates[st]} · ${tr('click to move forward', 'pulsa para avanzar')}',

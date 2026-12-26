@@ -508,7 +508,7 @@ class _PaletteState extends State<_Palette> {
                     Text(tr('  to exit', '  para salir'), style: TextStyle(color: C.faint, fontSize: Fs.xs)),
                     SizedBox(width: Sp.lg),
                     Expanded(
-                      child: Text(_kinds.length > 1 ? tr('Tab: by type', 'Tab: por tipo') : tr('Try "tomorrow 6pm #home"', 'Prueba "mañana 18:00 #casa"'),
+                      child: Text(_kinds.length > 1 ? tr('Tab: by type', 'Tab: por tipo') : cmds.every((c) => c.group == tr('Create', 'Crear')) ? tr('Nothing saved with that name', 'No hay nada guardado con ese nombre') : tr('Try "tomorrow 6pm #home"', 'Prueba "mañana 18:00 #casa"'),
                           maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: TextStyle(color: C.dim, fontSize: Fs.xs)),
                     ),
                     SizedBox(width: Sp.lg),

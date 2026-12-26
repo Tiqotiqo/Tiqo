@@ -130,8 +130,8 @@ class _VoiceSettingsState extends State<VoiceSettings> {
       if (NaturalVoices.supported)
         for (final o in voiceOffers.where((o) => o.lang == l && !_v.installed.containsKey(o.id)))
           _VoiceRow(
-            title: tr('Natural, ${o.place}', 'Natural, ${o.place}'),
-            sub: '${o.speakers.map((s) => s.label).join(tr(' and ', ' y '))} · ${o.credit} · ${o.licence}',
+            title: '${o.speakers.map((s) => s.label).join(tr(' and ', ' y '))}, ${o.place}',
+            sub: 'Natural · ${o.credit} · ${o.licence}',
             progress: _v.busy == o.id ? _v.progress : null,
             action: _v.busy == o.id
                 ? Btn(tr('Cancel', 'Cancelar'), dense: true, ghost: true, onTap: _v.cancel)
@@ -141,7 +141,7 @@ class _VoiceSettingsState extends State<VoiceSettings> {
         for (final (i, s) in v.speakers.indexed)
           _VoiceRow(
             title: v.own ? [v.name, if (s.label.isNotEmpty) s.label].join(', ') : '${s.label}, ${voiceOffers.firstWhere((o) => o.id == v.id).place}',
-            sub: v.broken ? tr('The app closed while opening it. It isn\'t used.', 'La app se cerró al abrirla. No se usa.') : (v.own ? tr('Yours · ${_mb(v.bytes)}', 'Tuya · ${_mb(v.bytes)}') : 'Natural · ${voiceOffers.firstWhere((o) => o.id == v.id).licence}'),
+            sub: v.broken ? tr('The app closed while opening it. It isn\'t used.', 'La app se cerró al abrirla. No se usa.') : (v.own ? tr('Yours · ${_mb(v.bytes)}', 'Tuya · ${_mb(v.bytes)}') : voiceOffers.where((o) => o.id == v.id).map((o) => 'Natural · ${o.credit} · ${o.licence}').first),
             on: now != null && now.$1.id == v.id && now.$2 == s.id,
             onTap: v.broken ? null : () => _v.choose(l, '${v.id}#${s.id}'),
             hearing: _hearing == '${v.id}#${s.id}',

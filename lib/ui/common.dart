@@ -131,7 +131,7 @@ void haptic([bool strong = false]) {
   }
 }
 
-void toast(BuildContext context, String text, {bool undo = false, VoidCallback? onUndo, int n = 1, String Function(int n)? many}) {
+void toast(BuildContext context, String text, {bool undo = false, bool bad = false, VoidCallback? onUndo, int n = 1, String Function(int n)? many}) {
   if (undo && onUndo == null) {
     final s = AppState.instance, mark = s.undoMark;
     if (mark != null) onUndo = () => s.undoOnly(mark);
@@ -145,12 +145,12 @@ void toast(BuildContext context, String text, {bool undo = false, VoidCallback? 
   if (overlay == null) return;
   final live = _Toast.current?.currentState;
   final pile = many == null || onUndo == null ? null : _Pile(many, n, onUndo);
-  if (live != null && live.morph(text, undo, onUndo, pile)) return;
+  if (live != null && live.morph(text, undo, onUndo, pile, bad)) return;
   _Toast.current?.dismiss();
   late OverlayEntry e;
   final key = GlobalKey<_ToastState>();
   e = OverlayEntry(
-    builder: (_) => _Toast(key: key, text: text, undo: undo, onUndo: onUndo, pile: pile, onGone: () => e.remove()),
+    builder: (_) => _Toast(key: key, text: text, undo: undo, bad: bad, onUndo: onUndo, pile: pile, onGone: () => e.remove()),
   );
   overlay.insert(e);
   _Toast.current = key;
@@ -194,10 +194,10 @@ class _Countdown extends CustomPainter {
 }
 
 class _Toast extends StatefulWidget {
-  const _Toast({super.key, required this.text, required this.undo, required this.onGone, this.onUndo, this.pile});
+  const _Toast({super.key, required this.text, required this.undo, required this.bad, required this.onGone, this.onUndo, this.pile});
   final _Pile? pile;
   final String text;
-  final bool undo;
+  final bool undo, bad;
   final VoidCallback? onUndo;
   final VoidCallback onGone;
 
@@ -217,19 +217,20 @@ class _ToastState extends State<_Toast> with TickerProviderStateMixin {
 
   late final _drop = AnimationController.unbounded(vsync: this);
   late final _open = AnimationController.unbounded(vsync: this);
-  late final _life = AnimationController(vsync: this, duration: _lifeFor(widget.undo), animationBehavior: AnimationBehavior.preserve)
+  late final _life = AnimationController(vsync: this, duration: _lifeFor(widget.undo, widget.text), animationBehavior: AnimationBehavior.preserve)
     ..addStatusListener((st) {
       if (st == AnimationStatus.completed) close();
     });
 
   late String _text = widget.text;
   late bool _undo = widget.undo;
+  late bool _bad = widget.bad;
   late VoidCallback? _onUndo = widget.onUndo;
   late _Pile? _pile = widget.pile;
   int _gen = 0;
   bool _closing = false;
 
-  static Duration _lifeFor(bool undo) => Duration(milliseconds: undo ? 4500 : 2400);
+  static Duration _lifeFor(bool undo, String text) => Duration(milliseconds: undo ? 4500 : (1000 + text.length * 60).clamp(2400, 7000));
 
   void _go(AnimationController c, SpringDescription s, double to) {
     if (reduceMotion) {
@@ -249,7 +250,7 @@ class _ToastState extends State<_Toast> with TickerProviderStateMixin {
     _life.forward();
   }
 
-  bool morph(String text, bool undo, VoidCallback? onUndo, [_Pile? pile]) {
+  bool morph(String text, bool undo, VoidCallback? onUndo, [_Pile? pile, bool bad = false]) {
     if (_closing || !mounted) return false;
     final live = _pile;
     if (pile != null && live != null && live.takes(pile)) {
@@ -264,6 +265,7 @@ class _ToastState extends State<_Toast> with TickerProviderStateMixin {
     setState(() {
       _text = text;
       _undo = undo;
+      _bad = bad;
       _onUndo = onUndo;
       _gen++;
     });
@@ -272,7 +274,7 @@ class _ToastState extends State<_Toast> with TickerProviderStateMixin {
       _go(_drop, _squish, 1);
     }
     _life
-      ..duration = _lifeFor(undo)
+      ..duration = _lifeFor(undo, text)
       ..forward(from: 0);
     return true;
   }
@@ -340,8 +342,8 @@ class _ToastState extends State<_Toast> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final narrow = size.width < 600;
-    final tone = _undo ? C.text : C.green;
-    final icon = _undo ? Ic.rotateCcw : IcF.check;
+    final tone = _undo ? C.text : (_bad ? C.red : C.green);
+    final icon = _undo ? Ic.rotateCcw : (_bad ? Ic.info : IcF.check);
 
     final body = AnimatedSize(
       duration: const Duration(milliseconds: 320),
@@ -369,7 +371,7 @@ class _ToastState extends State<_Toast> with TickerProviderStateMixin {
           children: [
             const SizedBox(width: Sp.sm),
             Flexible(
-              child: Text(_text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: C.text, fontSize: Fs.sm, fontWeight: FontWeight.w500)),
+              child: Text(_text, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: C.text, fontSize: Fs.sm, height: 1.25, fontWeight: FontWeight.w500)),
             ),
             if (_undo) ...[const SizedBox(width: Sp.md), _undoBtn(), const SizedBox(width: 6)] else const SizedBox(width: Sp.lg - Sp.md),
           ],

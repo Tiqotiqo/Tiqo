@@ -434,7 +434,7 @@ class _DbPageState extends State<DbPage> {
           final to = await FilePicker.platform.saveFile(fileName: '$name.csv', bytes: utf8.encode(dbToCsv(db, db.view(_view))));
           if (to != null && mounted) toast(context, tr('Exported', 'Exportada'));
         } catch (_) {
-          if (mounted) toast(context, tr('Couldn\'t export', 'No se pudo exportar'));
+          if (mounted) toast(context, tr('Couldn\'t export', 'No se pudo exportar'), bad: true);
         }
       case 'delete':
         widget.onBack();

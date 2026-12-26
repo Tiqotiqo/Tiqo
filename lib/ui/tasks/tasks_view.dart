@@ -10,7 +10,7 @@ import '../../data/models.dart';
 import '../common.dart';
 import '../kit.dart';
 import '../dust.dart';
-import '../home/start_card.dart' show replanLate;
+import '../home/start_card.dart' show HoldHeight, replanLate;
 import '../lists/list_dialogs.dart';
 import 'priority_mark.dart';
 import 'quick_add.dart';
@@ -574,7 +574,7 @@ class TasksTalk extends StatelessWidget {
     }
     return Padding(
       padding: Nav.instance.wide ? const EdgeInsets.fromLTRB(kSide, 0, kSide, Sp.lg) : const EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, Sp.sm),
-      child: Align(alignment: Alignment.centerLeft, child: SentenceText(spans)),
+      child: Align(alignment: Alignment.centerLeft, child: HoldHeight(key: ValueKey((Nav.instance.sel, fact)), child: SentenceText(spans))),
     );
   }
 }

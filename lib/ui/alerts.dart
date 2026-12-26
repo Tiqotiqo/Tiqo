@@ -53,7 +53,9 @@ class _AlertLayerState extends State<AlertLayer> {
   void initState() {
     super.initState();
     Reminders.instance.addListener(_changed);
-    Reminders.instance.start();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Reminders.instance.start();
+    });
     NativeWindow.onNotification(_fromSystem);
   }
 

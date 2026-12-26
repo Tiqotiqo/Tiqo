@@ -820,7 +820,7 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
           if (say != null)
             Positioned.fill(
               child: CustomSingleChildLayout(
-                delegate: _Above(Rect.fromLTWH(x, _y, size, size), _tail),
+                delegate: _Above(Rect.fromLTWH(x, _y, size, size), _tail, MediaQuery.devicePixelRatioOf(context)),
                 child: Entrance(
                   key: ValueKey(say),
                   offset: 6,
@@ -865,8 +865,9 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
 }
 
 class _Above extends SingleChildLayoutDelegate {
-  _Above(this.pet, this.tail);
+  _Above(this.pet, this.tail, this.ratio);
   final Rect pet;
+  final double ratio;
   final BubbleTail tail;
 
   @override
@@ -874,14 +875,15 @@ class _Above extends SingleChildLayoutDelegate {
 
   @override
   Offset getPositionForChild(Size size, Size child) {
-    final x = (pet.center.dx - child.width / 2 - 8).clamp(12.0, math.max(12.0, size.width - child.width - 12)).toDouble();
+    double snap(double v) => (v * ratio).roundToDouble() / ratio;
+    final x = snap((pet.center.dx - child.width / 2 - 8).clamp(12.0, math.max(12.0, size.width - child.width - 12)).toDouble());
     final up = pet.top - child.height - 9;
     tail
       ..x = pet.left + pet.width * .44 - x
       ..up = up < 8;
-    return Offset(x, tail.up ? pet.bottom + 11 : up);
+    return Offset(x, snap(tail.up ? pet.bottom + 11 : up));
   }
 
   @override
-  bool shouldRelayout(_Above o) => o.pet != pet;
+  bool shouldRelayout(_Above o) => o.pet != pet || o.ratio != ratio;
 }

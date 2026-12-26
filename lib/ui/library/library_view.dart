@@ -9,6 +9,7 @@ import '../../app/back_layer.dart';
 import '../../app/icons.dart';
 import '../../app/lang.dart';
 import '../../app/nav.dart';
+import '../../app/nav_place.dart';
 import '../../app/theme.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart' show dayKey;
@@ -215,7 +216,19 @@ class LibraryView extends StatefulWidget {
   State<LibraryView> createState() => _LibraryViewState();
 }
 
-class _LibraryViewState extends State<LibraryView> {
+class _LibraryViewState extends State<LibraryView> with KeepsPlace {
+  @override
+  Dest get section => Dest.library;
+  @override
+  Object? readPlace() => (_filter, _tag);
+  @override
+  void restorePlace(Object place) {
+    if (place case (final _Filter f, final String? tag)) {
+      _filter = f;
+      _tag = tag;
+    }
+  }
+
   var _filter = _Filter.all;
   var _q = '';
   String? _hero;
@@ -615,6 +628,8 @@ class _EmptyShelf extends StatelessWidget {
       );
 }
 
+Color get unreadTone => C.light ? C.text.withValues(alpha: .13) : C.s6;
+
 class BookProgress extends StatelessWidget {
   const BookProgress(this.value, {super.key, this.height = 4});
   final double value;
@@ -626,7 +641,7 @@ class BookProgress extends StatelessWidget {
         child: SizedBox(
           height: height,
           child: Stack(children: [
-            Positioned.fill(child: ColoredBox(color: C.s6)),
+            Positioned.fill(child: ColoredBox(color: unreadTone)),
             Positioned.fill(
               child: TweenAnimationBuilder<double>(
                 tween: Tween(begin: 0, end: value),
