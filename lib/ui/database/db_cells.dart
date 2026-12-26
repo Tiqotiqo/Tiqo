@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -13,6 +15,7 @@ import '../common.dart' show StarMark, haptic;
 import '../dots.dart';
 import '../kit.dart';
 import '../pickers.dart';
+import 'db_cover.dart';
 import 'db_file.dart';
 
 IconData propIcon(PropType t) => switch (t) {
@@ -26,6 +29,7 @@ IconData propIcon(PropType t) => switch (t) {
       PropType.progress => Ic.target,
       PropType.rating => Ic.star,
       PropType.file => Ic.paperclip,
+      PropType.image => Ic.gallery,
     };
 
 double defaultWidth(DbProp p, bool title) => title
@@ -140,6 +144,15 @@ class DbCellView extends StatelessWidget {
         return Text('${v ?? ''}'.replaceFirst(RegExp(r'^https?://(www\.)?'), ''), maxLines: 1, overflow: TextOverflow.ellipsis, style: st.copyWith(decoration: TextDecoration.underline, decorationColor: C.ghost));
       case PropType.file:
         return FileTag(v);
+      case PropType.image:
+        if (v is! Map) return const SizedBox.shrink();
+        final tall = wrap ? 72.0 : 28.0;
+        return Align(
+          alignment: Alignment.centerLeft,
+          widthFactor: 1,
+          heightFactor: 1,
+          child: ClipRRect(borderRadius: BorderRadius.circular(wrap ? R.xs : 4), child: SizedBox(width: tall * (coverRatio(v) ?? 1), height: tall, child: CoverFace(value: v, tone: C.slate))),
+        );
       case PropType.number:
         return Text(cellText(prop, v), maxLines: 1, textAlign: TextAlign.right, style: st.copyWith(fontFeatures: const [FontFeature.tabularFigures()]));
       case PropType.text:
@@ -273,6 +286,8 @@ class DbCellState extends State<DbCell> {
         await _pickSelect(at);
       case PropType.file:
         await fileMenu(context, value: r.cells[p.id], title: p.name, at: at, set: _set);
+      case PropType.image:
+        await coverMenu(context, db, r, p, at);
       case PropType.multi:
         await editTags(context, db, p, r);
       case PropType.date:
@@ -369,6 +384,8 @@ class DbCellState extends State<DbCell> {
       ]);
     } else if (p.type == PropType.progress && widget.wrap) {
       child = DotSlider(value: v is num ? v : null, onChanged: _set);
+    } else if (p.type == PropType.number && widget.wrap) {
+      child = _Stepper(value: v is num ? v : null, empty: widget.placeholder ?? '', text: cellText(p, v), onStep: (by) => _set(max(0, (v is num ? v : 0) + by)));
     } else if (p.type == PropType.file && v != null) {
       child = FileTag(v, onOpen: () => openDbFile(context, v));
     } else if (widget.title) {
@@ -411,6 +428,27 @@ class DbCellState extends State<DbCell> {
         ),
       ),
     );
+  }
+}
+
+class _Stepper extends StatelessWidget {
+  const _Stepper({required this.value, required this.text, required this.empty, required this.onStep});
+  final num? value;
+  final String text, empty;
+  final ValueChanged<int> onStep;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = touchUI(context) ? 38.0 : 26.0;
+    return Row(children: [
+        ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 40),
+          child: Text(value == null ? empty : text, style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, color: value == null ? C.dim : C.text2, fontFeatures: const [FontFeature.tabularFigures()])),
+        ),
+        const SizedBox(width: Sp.xs),
+        IconBtn(Ic.minus, size: size, iconSize: 13, tip: tr('One less', 'Uno menos'), onTap: value == null || value! <= 0 ? null : () => onStep(-1)),
+        IconBtn(Ic.plus, size: size, iconSize: 13, tip: tr('One more', 'Uno más'), onTap: () => onStep(1)),
+      ]);
   }
 }
 

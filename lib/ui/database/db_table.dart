@@ -10,6 +10,7 @@ import '../common.dart';
 import '../dots.dart';
 import '../kit.dart';
 import 'db_actions.dart';
+import 'db_card.dart';
 import 'db_cells.dart';
 
 class DbTable extends StatefulWidget {
@@ -486,7 +487,7 @@ class _Head extends StatelessWidget {
                 width: 2,
                 child: DecoratedBox(decoration: BoxDecoration(color: C.text2, borderRadius: BorderRadius.all(Radius.circular(1)))),
               ),
-            if (!touch) Positioned(right: 0, top: 0, bottom: 0, width: 8, child: _Grip(onDrag: onResize, onEnd: () => saveDb(db), onReset: () {
+            if (!touch) Positioned(right: 0, top: 0, bottom: 0, width: 8, child: DbGrip(onDrag: onResize, onEnd: () => saveDb(db), onReset: () {
               view.widths.remove(p.id);
               saveDb(db);
             })),
@@ -495,46 +496,6 @@ class _Head extends StatelessWidget {
       },
     );
   }
-}
-
-class _Grip extends StatefulWidget {
-  const _Grip({required this.onDrag, required this.onEnd, required this.onReset});
-  final ValueChanged<double> onDrag;
-  final VoidCallback onEnd;
-  final VoidCallback onReset;
-
-  @override
-  State<_Grip> createState() => _GripState();
-}
-
-class _GripState extends State<_Grip> {
-  bool _h = false, _down = false;
-
-  @override
-  Widget build(BuildContext context) => MouseRegion(
-        cursor: SystemMouseCursors.resizeColumn,
-        onEnter: (_) => setState(() => _h = true),
-        onExit: (_) => setState(() => _h = false),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onHorizontalDragStart: (_) => setState(() => _down = true),
-          onHorizontalDragUpdate: (d) => widget.onDrag(d.delta.dx),
-          onHorizontalDragEnd: (_) {
-            setState(() => _down = false);
-            widget.onEnd();
-          },
-          onDoubleTap: widget.onReset,
-          child: Align(
-            alignment: Alignment.centerRight,
-            child: AnimatedContainer(
-              duration: Mo.fast,
-              width: 2,
-              height: _down ? 24 : 16,
-              decoration: BoxDecoration(color: _down ? C.text2 : (_h ? C.dim : Colors.transparent), borderRadius: BorderRadius.circular(1)),
-            ),
-          ),
-        ),
-      );
 }
 
 class _Calc extends StatelessWidget {

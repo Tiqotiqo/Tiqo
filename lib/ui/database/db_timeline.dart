@@ -233,7 +233,7 @@ class DbTimelineState extends State<DbTimeline> {
       builder: (_, cand, _) => AnimatedContainer(
         duration: Mo.fast,
         clipBehavior: Clip.antiAlias,
-        decoration: sqBox(color: cand.isEmpty ? (C.light ? C.s2 : C.s3) : C.active, r: R.lg),
+        decoration: sqBox(color: cand.isEmpty ? (C.light ? C.s2 : C.s3) : Color.alphaBlend(C.lineSoft, C.light ? C.s2 : C.s3), r: R.lg),
         foregroundDecoration: C.light ? BoxDecoration(borderRadius: BorderRadius.circular(R.lg), border: Border.all(color: C.line)) : null,
         child: spans.isEmpty
             ? Stack(children: [

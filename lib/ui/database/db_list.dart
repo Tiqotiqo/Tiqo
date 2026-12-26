@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/soft_box.dart';
 import '../../app/icons.dart';
 import '../../app/lang.dart';
 import '../../data/vault.dart';
@@ -131,7 +132,7 @@ class _LineState extends State<_Line> {
         child: AnimatedContainer(
           duration: Mo.fast,
           height: (touch ? 60 : 42) * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.4),
-          decoration: BoxDecoration(
+          decoration: SoftBox(
             color: w.lifted ? C.s6 : (_hot && !touch ? C.hover : C.hover.withValues(alpha: 0)),
             borderRadius: BorderRadius.circular(R.sm),
             boxShadow: w.lifted ? Sh.lifted : null,

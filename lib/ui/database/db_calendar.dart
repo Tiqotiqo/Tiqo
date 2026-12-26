@@ -253,7 +253,7 @@ class _DbCalendarState extends State<DbCalendar> {
         builder: (context, cand, _) => AnimatedContainer(
           duration: Mo.fast,
           height: 40,
-          decoration: BoxDecoration(color: cand.isEmpty ? C.s3 : C.active, borderRadius: BorderRadius.circular(R.md)),
+          decoration: BoxDecoration(color: cand.isEmpty ? C.s3 : Color.alphaBlend(C.active, C.s3), borderRadius: BorderRadius.circular(R.md)),
           child: Row(children: [
             const SizedBox(width: Sp.md),
             Text(tr('No date', 'Sin fecha'), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint)),

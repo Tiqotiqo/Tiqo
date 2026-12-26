@@ -7,11 +7,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:solar_icons/solar_icons.dart';
 
 import '../../app/back_layer.dart';
 import '../../app/icons.dart';
 import '../../app/lang.dart';
 import '../../app/nav.dart';
+import '../../app/nav_place.dart';
 import '../../data/vault.dart';
 import '../../logic/csv_db.dart';
 import '../../mobile/m_kit.dart' show MRound;
@@ -24,7 +26,10 @@ import '../ai/tiqo_views.dart';
 import '../kit.dart';
 import 'db_actions.dart';
 import 'db_calendar.dart';
+import 'db_canvas.dart';
+import 'db_card.dart';
 import 'db_cells.dart';
+import 'db_cover.dart';
 import 'db_faces.dart';
 import 'db_list.dart';
 import 'db_table.dart';
@@ -48,6 +53,7 @@ String viewKindLabel(ViewKind k) => switch (k) {
       ViewKind.board => tr('Board', 'Tablero'),
       ViewKind.gallery => tr('Gallery', 'Galería'),
       ViewKind.calendar => tr('Calendar', 'Calendario'),
+      ViewKind.canvas => tr('Canvas', 'Lienzo'),
     };
 
 IconData viewKindIcon(ViewKind k) => switch (k) {
@@ -57,13 +63,19 @@ IconData viewKindIcon(ViewKind k) => switch (k) {
       ViewKind.board => Ic.columns3,
       ViewKind.gallery => Ic.gallery,
       ViewKind.calendar => Ic.calendar,
+      ViewKind.canvas => Ic.board,
     };
 
 IconData templateIcon(String k) => switch (k) {
       'courses' => Ic.student,
       'readings' => Ic.file,
       'projects' => Ic.target,
-      'vocabulary' => Ic.alignLeft,
+      'vocabulary' => SolarIconsOutline.translation,
+      'manga' => Ic.book2,
+      'books' => Ic.book,
+      'games' => SolarIconsOutline.gamepad,
+      'music' => Ic.music,
+      'watch' => SolarIconsOutline.videocamera,
       _ => Ic.gallery,
     };
 
@@ -72,12 +84,18 @@ Future<Database?> newDatabase(BuildContext context, {String? template}) async {
   if (template == null) {
     final how = await pickOneSq<String>(context, tr('Start from', 'Empezar desde'), [
       PickOpt('', tr('Blank', 'En blanco'), icon: Ic.plus),
-      for (final t in dbTemplates) PickOpt(t, templateName(t), icon: templateIcon(t)),
+      for (final t in dbTemplates) PickOpt(t, templateName(t), icon: templateIcon(t), sub: templateSays(t)),
       PickOpt('csv', tr('A CSV file…', 'Un archivo CSV…'), icon: Ic.fileSpreadsheet),
     ]);
     if (how == null || !context.mounted) return null;
     if (how == 'csv') return _fromCsv(context);
-    if (how.isNotEmpty) template = how;
+    if (how == 'collection') {
+      final what = await pickOneSq<String>(context, tr('What do you want to keep?', '¿Qué quieres guardar?'), [for (final t in dbCollections) PickOpt(t, templateName(t), icon: templateIcon(t), sub: templateSays(t))]);
+      if (what == null || !context.mounted) return null;
+      template = what;
+    } else if (how.isNotEmpty) {
+      template = how;
+    }
   }
   if (template != null) {
     final d = dbFromTemplate(template);
@@ -94,7 +112,7 @@ Future<Database?> _fromCsv(BuildContext context) async {
     final r = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['csv', 'tsv'], withData: true);
     final f = r?.files.single;
     if (f?.bytes == null) return null;
-    final d = dbFromCsv(utf8.decode(f!.bytes!, allowMalformed: true), name: f.name.replaceAll(RegExp(r'\.(csv|tsv)$', caseSensitive: false), ''));
+    final d = dbFromCsv(csvText(f!.bytes!), name: f.name.replaceAll(RegExp(r'\.(csv|tsv)$', caseSensitive: false), ''));
     if (d != null) {
       Vault.instance.saveDb(d);
       return d;
@@ -117,13 +135,22 @@ class DatabasesView extends StatefulWidget {
   State<DatabasesView> createState() => _DatabasesViewState();
 }
 
-class _DatabasesViewState extends State<DatabasesView> {
-  String? _open = DbNav.open.value;
+class _DatabasesViewState extends State<DatabasesView> with OpensInside {
+  @override
+  Dest get section => Dest.data;
+
+  @override
+  String? takeAsked() {
+    final id = DbNav.open.value;
+    DbNav.open.value = null;
+    return id;
+  }
+
+  String? get _open => inside;
 
   @override
   void initState() {
     super.initState();
-    DbNav.open.value = null;
     DbNav.open.addListener(_nav);
   }
 
@@ -135,14 +162,14 @@ class _DatabasesViewState extends State<DatabasesView> {
 
   void _nav() {
     final id = DbNav.open.value;
-    if (id == null || !mounted) return;
-    setState(() => _open = id);
+    if (id == null || !mounted || Nav.instance.dest != Dest.data) return;
     DbNav.open.value = null;
+    openInside(id);
   }
 
   Future<void> _new({String? template}) async {
     final d = await newDatabase(context, template: template);
-    if (d != null && mounted) setState(() => _open = d.id);
+    if (d != null && mounted) openInside(d.id);
   }
 
   Future<void> _menu(Database d, Offset at) async {
@@ -156,7 +183,7 @@ class _DatabasesViewState extends State<DatabasesView> {
     if (!mounted || r == null) return;
     switch (r) {
       case 'open':
-        setState(() => _open = d.id);
+        openInside(d.id);
       case 'ask':
         await askTiqo(context, view: dbTiqoView(d, d.views.first));
       case 'rename':
@@ -177,8 +204,8 @@ class _DatabasesViewState extends State<DatabasesView> {
         key: ValueKey(open.id),
         child: BackLayer(
           hideDock: false,
-          onBack: () => setState(() => _open = null),
-          child: DbPage(db: open, onBack: () => setState(() => _open = null), onMenu: widget.onMenu),
+          onBack: closeInside,
+          child: DbPage(db: open, onBack: closeInside, onMenu: widget.onMenu),
         ),
       );
     }
@@ -220,7 +247,7 @@ class _DatabasesViewState extends State<DatabasesView> {
                       ? NewTile(label: tr('New database', 'Nueva base de datos'), onTap: _new)
                       : Entrance(
                           delay: Duration(milliseconds: min(i, 8) * 30),
-                          child: _DbCard(db: all[i], onTap: () => setState(() => _open = all[i].id), onMenu: (at) => _menu(all[i], at)),
+                          child: _DbCard(db: all[i], onTap: () => openInside(all[i].id), onMenu: (at) => _menu(all[i], at)),
                         ),
                 ),
               ),
@@ -243,6 +270,7 @@ class _DbCard extends StatelessWidget {
     final props = [db.titleProp, ?(rest.where((p) => p.type == PropType.select).firstOrNull ?? rest.firstOrNull)];
     final tint = dbColor(db);
     final rows = db.rows.take(3).toList();
+    final art = db.firstImage, faces = art == null ? const <DbRow>[] : db.rows.where((r) => r.cells[art.id] is Map).take(4).toList();
     Widget line(List<Widget> cells, {bool last = false}) => Container(
           height: 32,
           padding: const EdgeInsets.symmetric(horizontal: Sp.md),
@@ -268,7 +296,12 @@ class _DbCard extends StatelessWidget {
             child: Container(
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(color: C.s1, borderRadius: BorderRadius.circular(R.sm)),
-              child: IgnorePointer(
+              child: faces.length > 2
+                  ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      for (final (i, r) in faces.take(tight ? 2 : 4).indexed)
+                        Expanded(child: Padding(padding: EdgeInsets.only(left: i == 0 ? 0 : 3), child: CoverFace(value: r.cells[art!.id], tone: rowColor(db, r), seed: coverSeed(r)))),
+                    ])
+                  : IgnorePointer(
                 child: EdgeFade(
                   top: 0,
                   bottom: 24,
@@ -375,6 +408,7 @@ class _DbPageState extends State<DbPage> {
       MenuOpt('icon', tr('Change icon', 'Cambiar icono'), icon: Ic.smiley),
       MenuOpt('copy', tr('Duplicate', 'Duplicar'), icon: Ic.copy),
       MenuOpt('md', tr('Copy as Markdown', 'Copiar como Markdown'), icon: Ic.clipboardCopy),
+      MenuOpt('csv', tr('Export as CSV…', 'Exportar como CSV…'), icon: Ic.fileSpreadsheet),
       MenuOpt('delete', tr('Delete', 'Borrar'), icon: Ic.trash2, danger: true, divider: true),
     ]);
     if (!mounted || r == null) return;
@@ -394,6 +428,14 @@ class _DbPageState extends State<DbPage> {
       case 'md':
         await Clipboard.setData(ClipboardData(text: dbMarkdown(db, db.view(_view))));
         if (mounted) toast(context, tr('Copied', 'Copiado'));
+      case 'csv':
+        final name = (db.name.isEmpty ? tr('Untitled', 'Sin título') : db.name).replaceAll(RegExp(r'[\\/:*?"<>|]'), '-');
+        try {
+          final to = await FilePicker.platform.saveFile(fileName: '$name.csv', bytes: utf8.encode(dbToCsv(db, db.view(_view))));
+          if (to != null && mounted) toast(context, tr('Exported', 'Exportada'));
+        } catch (_) {
+          if (mounted) toast(context, tr('Couldn\'t export', 'No se pudo exportar'));
+        }
       case 'delete':
         widget.onBack();
         await deleteDatabase(context, db);
@@ -523,6 +565,36 @@ class DbToolbar extends StatelessWidget {
     saveDb(db);
   }
 
+  Future<void> _covers(BuildContext context, Offset at) async {
+    final on = db.coverOf(view), shape = view.shape ?? CoverShape.wide, gallery = view.kind == ViewKind.gallery;
+    final or = gallery ? galleryWidth(DbView(id: '', name: '', shape: view.shape)) : (view.kind == ViewKind.canvas ? DbSpread.wide : 272.0);
+    final now = cardWidth(view, or);
+    final images = db.props.where((p) => p.type == PropType.image).toList();
+    final r = await menuAt<Object>(context, at, [
+      for (final p in images) MenuOpt(p.id, p.name, icon: propIcon(p.type), selected: on == p),
+      if (images.isEmpty) MenuOpt('+', tr('Add covers', 'Añadir portadas'), icon: Ic.imagePlus) else MenuOpt('', tr('No covers', 'Sin portadas'), icon: Ic.eyeOff, selected: on == null),
+      if (on != null)
+        for (final s in CoverShape.values)
+          MenuOpt(s, switch (s) { CoverShape.tall => tr('Upright, like a poster', 'De pie, como un póster'), CoverShape.wide => tr('Wide', 'Apaisadas'), CoverShape.square => tr('Square', 'Cuadradas') },
+              icon: switch (s) { CoverShape.tall => SolarIconsOutline.smartphone, CoverShape.wide => SolarIconsOutline.galleryWide, CoverShape.square => SolarIconsOutline.gallery }, selected: s == shape, divider: s == CoverShape.values.first),
+      if (view.kind != ViewKind.canvas)
+        for (final (i, (k, name)) in [(.8, tr('Small cards', 'Fichas pequeñas')), (1.0, tr('Medium cards', 'Fichas medianas')), (1.35, tr('Large cards', 'Fichas grandes'))].indexed) MenuOpt(k, name, selected: (now / or - k).abs() < .05, divider: i == 0),
+    ], title: tr('Cards', 'Fichas'));
+    if (r == null) return;
+    switch (r) {
+      case final CoverShape s:
+        view.shape = s;
+      case final double k:
+        k == 1 ? view.widths.remove('#card') : setCardWidth(view, or * k);
+      case '+':
+        view.cover = db.addProp(PropType.image, name: tr('Cover', 'Portada')).id;
+        view.shape ??= gallery ? CoverShape.tall : null;
+      case final String id:
+        view.cover = id;
+    }
+    saveDb(db);
+  }
+
   Future<void> _group(BuildContext context, Offset at) async {
     final r = await menuAt<String>(context, at, [
       for (final p in db.props.where(groupable)) MenuOpt(p.id, p.name, icon: propIcon(p.type), selected: view.groupProp == p.id),
@@ -557,14 +629,18 @@ class DbToolbar extends StatelessWidget {
         builder: (bc) => Btn(nf == 0 ? tr('Filter', 'Filtrar') : (nf == 1 ? tr('1 filter', '1 filtro') : tr('$nf filters', '$nf filtros')),
             icon: Ic.funnel, ghost: nf == 0, dense: true, onTap: () => editFilters(context, db, view)),
       ),
-      const SizedBox(width: 4),
-      Builder(
+      if (view.kind != ViewKind.canvas) const SizedBox(width: 4),
+      if (view.kind != ViewKind.canvas) Builder(
         builder: (bc) => Btn(db.prop(view.sortProp)?.name ?? tr('Sort', 'Ordenar'),
             icon: view.sortProp == null ? Ic.sortIcon : (view.asc ? Ic.arrowUp : Ic.arrowDown), ghost: view.sortProp == null, dense: true, onTap: () => _sort(context, _below(bc))),
       ),
       if (view.kind == ViewKind.board) ...[
         const SizedBox(width: 4),
         Builder(builder: (bc) => Btn(db.prop(view.groupProp)?.name ?? tr('Group', 'Agrupar'), icon: Ic.columns3, ghost: true, dense: true, onTap: () => _group(context, _below(bc)))),
+      ],
+      if (const {ViewKind.board, ViewKind.gallery, ViewKind.canvas}.contains(view.kind)) ...[
+        const SizedBox(width: 4),
+        Builder(builder: (bc) => Btn(view.kind == ViewKind.gallery && db.firstImage == null ? tr('Add covers', 'Añadir portadas') : tr('Cards', 'Fichas'), icon: Ic.gallery, ghost: true, dense: true, onTap: () => _covers(context, _below(bc)))),
       ],
       if (_dated(view.kind)) ...[
         const SizedBox(width: 4),
@@ -586,6 +662,8 @@ class DbToolbar extends StatelessWidget {
   }
 }
 
+bool cutsRows(ViewKind k) => const {ViewKind.table, ViewKind.list, ViewKind.gallery}.contains(k);
+
 class DbBody extends StatelessWidget {
   const DbBody({super.key, required this.db, required this.view, this.query = '', this.embedded = false, this.limit});
   final Database db;
@@ -597,14 +675,16 @@ class DbBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final all = viewRows(db, view, query: query);
-    final rows = limit == null || view.kind == ViewKind.board || view.kind == ViewKind.calendar || view.kind == ViewKind.timeline ? all : all.take(limit!).toList();
-    return switch (view.kind) {
+    final rows = limit == null || !cutsRows(view.kind) ? all : all.take(limit!).toList();
+    final body = switch (view.kind) {
       ViewKind.table => DbTable(db: db, view: view, rows: rows, embedded: embedded, filtered: query.trim().isNotEmpty),
       ViewKind.list => DbList(db: db, view: view, rows: rows, embedded: embedded, filtered: query.trim().isNotEmpty),
       ViewKind.timeline => DbTimeline(db: db, view: view, rows: rows, embedded: embedded),
       ViewKind.board => DbBoard(db: db, view: view, rows: rows, embedded: embedded),
       ViewKind.gallery => DbGallery(db: db, view: view, rows: rows, embedded: embedded),
       ViewKind.calendar => DbCalendar(db: db, view: view, rows: rows, embedded: embedded),
+      ViewKind.canvas => DbCanvas(key: ValueKey(view.id), db: db, view: view, rows: rows, embedded: embedded),
     };
+    return embedded || !const {ViewKind.board, ViewKind.gallery, ViewKind.canvas}.contains(view.kind) ? body : CoverDrop(db: db, view: view, child: body);
   }
 }

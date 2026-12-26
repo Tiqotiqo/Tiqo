@@ -1,18 +1,21 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/icons.dart';
 import '../../app/lang.dart';
+import '../../app/native/win_native.dart' show isDesktop;
 import '../../data/vault.dart';
 import '../common.dart';
 import '../glyph.dart';
 import '../kit.dart';
 import '../pickers.dart';
 import 'db_cells.dart';
+import 'db_cover.dart';
 
 String rowCount(int n) => n == 1 ? tr('1 row', '1 fila') : tr('$n rows', '$n filas');
 
@@ -42,6 +45,8 @@ final _colorNames = [
   tr('Red', 'Rojo'),
   tr('Grey', 'Gris'),
 ];
+
+String optionColorName(int i) => _colorNames[i];
 
 class _Done extends StatelessWidget {
   const _Done(this.ctx);
@@ -501,12 +506,20 @@ class _RowSheetState extends State<_RowSheet> {
     });
   }
 
+  Future<void> _firstCover(BuildContext bc) async {
+    final at = belowOf(bc), p = db.addProp(PropType.image, name: tr('Cover', 'Portada'));
+    saveDb(db);
+    await coverMenu(context, db, r, p, at);
+  }
+
   Future<void> _more(BuildContext bc) async {
     final v = await menuAt<String>(bc, belowOf(bc), [
+      if (db.firstImage == null) MenuOpt('cover', tr('Add a cover', 'Poner portada'), icon: Ic.imagePlus),
       MenuOpt('copy', tr('Duplicate', 'Duplicar'), icon: Ic.copy),
       MenuOpt('delete', tr('Delete', 'Borrar'), icon: Ic.trash2, danger: true, divider: true),
     ]);
     if (v == null || !mounted) return;
+    if (v == 'cover' && bc.mounted) return _firstCover(bc);
     if (v == 'copy') {
       final c = db.copyRow(r);
       saveDb(db);
@@ -521,14 +534,92 @@ class _RowSheetState extends State<_RowSheet> {
     if (widget.host.mounted) deleteRows(widget.host, db, [gone]);
   }
 
+  Size _coverSize(DbRow r, bool phone) {
+    final ratio = coverRatio(r.cells[db.firstImage?.id]) ?? (db.views.map((v) => v.shape).nonNulls.firstOrNull ?? CoverShape.tall).ratio;
+    final wide = ratio > 1.1 ? (phone ? 150.0 : 210.0) : (phone ? 100.0 : 132.0);
+    return Size(wide, wide / ratio);
+  }
+
+  Widget _head(DbRow r, bool phone, Widget title, List<Widget> near) {
+    final p = db.firstImage;
+    if (p == null) return title;
+    final v = r.cells[p.id], has = v is Map;
+    final size = _coverSize(r, phone);
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Builder(
+        builder: (bc) => Tooltip(
+          message: has ? tr('Change the cover', 'Cambiar la portada') : tr('Choose, paste (Ctrl V) or drop an image', 'Elige, pega (Ctrl V) o suelta una imagen'),
+          child: Pressable(
+            onTap: () => coverMenu(bc, db, r, p, belowOf(bc), place: true),
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: AnimatedContainer(
+                duration: Mo.fast,
+                width: size.width,
+                height: size.height,
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(color: C.s3, borderRadius: BorderRadius.circular(R.sm)),
+                foregroundDecoration: BoxDecoration(borderRadius: BorderRadius.circular(R.sm), border: Border.all(color: _drop ? C.text2 : C.line, width: _drop ? 2 : 1)),
+                child: has
+                    ? CoverFace(value: v, tone: rowColor(db, r), seed: coverSeed(r), main: true)
+                    : Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        Icon(Ic.imagePlus, size: 22, color: C.muted),
+                        const SizedBox(height: Sp.sm),
+                        Padding(padding: const EdgeInsets.symmetric(horizontal: Sp.sm), child: Text(tr('Add a cover', 'Poner portada'), textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w500, color: C.muted))),
+                      ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(width: Sp.lg),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(padding: const EdgeInsets.fromLTRB(6, Sp.xs, 0, Sp.sm), child: title),
+          ...near,
+        ]),
+      ),
+    ]);
+  }
+
+  bool _drop = false;
+
+  Future<void> _paste() async {
+    final p = db.firstImage, r = this.r;
+    if (p == null || ((await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '').isNotEmpty || !mounted) return;
+    await pasteCover(context, db, r, p, quiet: true);
+  }
+
+  Future<void> _dropped(List<DropItem> files) async {
+    setState(() => _drop = false);
+    final f = files.where((f) => isImageName(f.name)).firstOrNull;
+    final v = f == null ? null : await keepImage(f.name, await f.readAsBytes());
+    if (v == null || !mounted) return;
+    setCover(context, db, r, db.firstImage ?? db.addProp(PropType.image, name: tr('Cover', 'Portada')), v);
+  }
+
+  Widget _takes(Widget child) => !isDesktop
+      ? child
+      : DropTarget(
+          onDragEntered: (_) => setState(() => _drop = true),
+          onDragExited: (_) => setState(() => _drop = false),
+          onDragDone: (d) => _dropped(d.files),
+          child: Actions(
+            actions: {PasteTextIntent: _PasteImage(_paste)},
+            child: Focus(autofocus: !_fresh, child: child),
+          ),
+        );
+
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
+  Widget build(BuildContext context) => _takes(ListenableBuilder(
         listenable: Vault.instance,
         builder: (context, _) {
           final r = this.r;
           final phone = MediaQuery.sizeOf(context).width < 600;
           final at = widget.among.indexOf(r.id), n = widget.among.length;
           final view = db.views.first;
+          final lines = [for (final p in db.props.skip(1)) if (p != db.firstImage) p];
+          final near = db.firstImage == null || phone ? 0 : ((_coverSize(r, phone).height - 48) / 38).round().clamp(0, lines.length);
           return CallbackShortcuts(
             bindings: {
               const SingleActivator(LogicalKeyboardKey.arrowUp, alt: true): () => _step(-1),
@@ -556,7 +647,7 @@ class _RowSheetState extends State<_RowSheet> {
                   switchInCurve: Mo.enter,
                   transitionBuilder: (w, a) => FadeTransition(opacity: a, child: SlideTransition(position: Tween(begin: Offset(0, .04 * _dir), end: Offset.zero).animate(a), child: w)),
                   child: Column(key: ValueKey(r.id), crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-                    TextField(
+                    _head(r, phone, TextField(
                       controller: _title,
                       autofocus: _fresh,
                       maxLines: null,
@@ -567,16 +658,22 @@ class _RowSheetState extends State<_RowSheet> {
                       style: TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w700, color: C.text, letterSpacing: -.5, height: 1.2),
                       cursorColor: C.text,
                       decoration: InputDecoration(isDense: true, filled: false, border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, contentPadding: EdgeInsets.zero, hintText: tr('Untitled', 'Sin título'), hintStyle: TextStyle(color: C.dim)),
-                    ),
+                    ), [for (final p in lines.take(near)) _PropLine(db: db, view: view, prop: p, row: r, phone: true)]),
                     const SizedBox(height: Sp.lg),
-                    for (final p in db.props.skip(1)) _PropLine(db: db, view: view, prop: p, row: r, phone: phone),
+                    for (final p in lines.skip(near)) _PropLine(db: db, view: view, prop: p, row: r, phone: phone),
                   ]),
                 ),
                 const SizedBox(height: Sp.xs),
                 Builder(
                   builder: (bc) => Align(
                     alignment: Alignment.centerLeft,
-                    child: Transform.translate(offset: const Offset(-6, 0), child: Btn(tr('Add property', 'Añadir propiedad'), icon: Ic.plus, ghost: true, dense: true, onTap: () => addProp(bc, db, view, belowOf(bc)))),
+                    child: Transform.translate(
+                      offset: const Offset(-6, 0),
+                      child: Wrap(spacing: Sp.xs, children: [
+                        Btn(tr('Add property', 'Añadir propiedad'), icon: Ic.plus, ghost: true, dense: true, onTap: () => addProp(bc, db, view, belowOf(bc))),
+                        if (db.firstImage == null) Btn(tr('Add a cover', 'Poner portada'), icon: Ic.imagePlus, ghost: true, dense: true, onTap: () => _firstCover(bc)),
+                      ]),
+                    ),
                   ),
                 ),
                 const SizedBox(height: Sp.lg),
@@ -585,7 +682,21 @@ class _RowSheetState extends State<_RowSheet> {
             ),
           );
         },
-      );
+      ));
+}
+
+class _PasteImage extends ContextAction<PasteTextIntent> {
+  _PasteImage(this.also);
+  final Future<void> Function() also;
+
+  @override
+  Object? invoke(PasteTextIntent intent, [BuildContext? context]) {
+    also();
+    return callingAction?.invoke(intent);
+  }
+
+  @override
+  bool get isActionEnabled => true;
 }
 
 class _PropLine extends StatelessWidget {
@@ -637,7 +748,7 @@ void deleteRows(BuildContext context, Database db, List<DbRow> rows) {
   if (at.isEmpty) return;
   db.rows.removeWhere(at.containsKey);
   saveDb(db);
-  toast(context, at.length == 1 ? tr('Row deleted', 'Fila borrada') : tr('${at.length} rows deleted', '${at.length} filas borradas'), onUndo: () {
+  toast(context, at.length == 1 ? tr('Row deleted', 'Fila borrada') : tr('${at.length} rows deleted', '${at.length} filas borradas'), n: at.length, many: (n) => n == 1 ? tr('Row deleted', 'Fila borrada') : tr('$n rows deleted', '$n filas borradas'), onUndo: () {
     for (final e in at.entries.toList()..sort((a, b) => a.value.compareTo(b.value))) {
       db.rows.insert(min(e.value, db.rows.length), e.key);
     }
