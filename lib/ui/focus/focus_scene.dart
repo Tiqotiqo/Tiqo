@@ -288,6 +288,8 @@ class _SceneScopeState extends State<SceneScope> {
   VeilMap? _map;
   double _w = 1, _h = 1;
   bool _ready = false;
+
+  bool _broken = false;
   ImageStream? _stream;
   ImageStreamListener? _on;
 
@@ -310,7 +312,7 @@ class _SceneScopeState extends State<SceneScope> {
         _ready = true;
       });
     }, onError: (_, _) {
-      if (mounted && widget.image == img) setState(() => _ready = true);
+      if (mounted && widget.image == img) setState(() => _broken = true);
     });
     _stream = img.resolve(createLocalImageConfiguration(context))..addListener(on);
   }
@@ -332,7 +334,7 @@ class _SceneScopeState extends State<SceneScope> {
     super.didUpdateWidget(old);
     if (old.image == widget.image) return;
     _map = null;
-    _ready = false;
+    _ready = _broken = false;
     _listen();
   }
 
@@ -345,27 +347,37 @@ class _SceneScopeState extends State<SceneScope> {
 
   @override
   Widget build(BuildContext context) => _SceneInherited(
-        light: widget.image == null ? null : SceneLight._(context, _shades, widget.image!, _map, _w, _h, widget.focus, widget.dim, _ready),
+        light: widget.image == null || _broken ? null : SceneLight._(context, _shades, widget.image!, _map, _w, _h, widget.focus, widget.dim, _ready),
         child: widget.child,
       );
 }
 
 class SceneShade extends SingleChildRenderObjectWidget {
-  const SceneShade({super.key, this.big = false, required Widget super.child});
+  const SceneShade({super.key, this.big = false, this.thin = false, required Widget super.child});
 
   final bool big;
 
+  final bool thin;
+
   @override
-  RenderObject createRenderObject(BuildContext context) => _RenderShade(SceneScope.of(context), big);
+  RenderObject createRenderObject(BuildContext context) => _RenderShade(SceneScope.of(context), big, thin);
 
   @override
   void updateRenderObject(BuildContext context, covariant RenderObject renderObject) => (renderObject as _RenderShade)
     ..light = SceneScope.of(context)
-    ..big = big;
+    ..big = big
+    ..thin = thin;
 }
 
 class _RenderShade extends RenderProxyBox {
-  _RenderShade(this._light, this._big);
+  _RenderShade(this._light, this._big, this._thin);
+
+  bool _thin;
+  set thin(bool v) {
+    if (v == _thin) return;
+    _thin = v;
+    markNeedsPaint();
+  }
 
   SceneLight? _light;
   set light(SceneLight? v) {
@@ -451,7 +463,7 @@ class _ShadePainter extends CustomPainter {
       if (r.width < 2 || r.height < 2) continue;
       if (!light.ready) continue;
       if (s._big) {
-        final a = light.under(r, size, big: true);
+        final a = light.under(r, size, big: !s._thin);
         if (a < .02) continue;
         final soft = (r.shortestSide * .3).clamp(24.0, 64.0), wide = r.inflate(soft);
         canvas.drawRRect(

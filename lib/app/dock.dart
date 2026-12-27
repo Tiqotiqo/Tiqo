@@ -26,9 +26,9 @@ const _inset = 6.0;
 
 const _mark = 16.0;
 
-const defaultTabs = [Dest.today, Dest.calendar, Dest.habits, Dest.notes];
+const defaultTabs = [Dest.today, Dest.calendar, Dest.focus, Dest.notes];
 
-const _fallback = [Dest.today, Dest.calendar, Dest.habits, Dest.notes, Dest.focus, Dest.upcoming, Dest.tasks, Dest.countdowns];
+const _fallback = [Dest.today, Dest.calendar, Dest.focus, Dest.notes, Dest.upcoming, Dest.tasks, Dest.countdowns];
 
 List<Dest> dockTabs(AppState s) {
   final raw = s.setting<String>('mobileTabs4', '');
@@ -60,7 +60,6 @@ IconData destBold(Dest d) => switch (d) {
       Dest.upcoming => IcF.calendarRange,
       Dest.calendar => IcF.calendarDays,
       Dest.tasks => IcF.squareCheck,
-      Dest.habits => IcF.flame,
       Dest.board => IcF.board,
       Dest.focus => IcF.timer,
       Dest.matrix => IcF.layoutGrid,
@@ -83,7 +82,6 @@ IconData destLine(Dest d) => switch (d) {
       Dest.upcoming => Ic.calendarRange,
       Dest.calendar => Ic.calendarDays,
       Dest.tasks => Ic.squareCheck,
-      Dest.habits => Ic.flame,
       Dest.board => Ic.board,
       Dest.focus => Ic.timer,
       Dest.matrix => Ic.layoutGrid,

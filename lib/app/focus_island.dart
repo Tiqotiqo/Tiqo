@@ -20,7 +20,9 @@ import 'nav.dart';
 import 'theme.dart';
 
 class FocusIsland extends StatefulWidget {
-  const FocusIsland({super.key, required this.frame, required this.child, this.lift = 0});
+  const FocusIsland({super.key, required this.frame, required this.child, this.lift = 0, this.free = false});
+
+  final bool free;
 
   final double lift;
 
@@ -127,9 +129,10 @@ class _FocusIslandState extends State<FocusIsland> with SingleTickerProviderStat
     Nav.instance.go(Dest.focus);
   }
 
-  void _finish() {
+  Future<void> _finish() async {
     haptic(true);
     final f = _f;
+    if (!await mayFinish(context) || !mounted) return;
     final sub = f.subjectId == null ? null : Vault.instance.subjects[f.subjectId];
     final before = f.lastSession;
     f.stop();
@@ -228,7 +231,7 @@ class _Pill extends StatelessWidget {
             ? phaseLabel(f)
             : topic?.name ?? sub?.name ?? s.tasks[f.taskId]?.title ?? (f.running ? tr('Focusing', 'Concentración') : tr('Paused', 'En pausa'));
     final tone = work && sub != null ? pigment(Color(sub.color)) : phaseColor(f, Tq.of(context));
-    final locked = f.running && f.strict && f.phase == FocusPhase.work && !f.stopwatch;
+    final locked = f.running && f.strict && work && !f.stopwatch;
     final icon = over ? Ic.check : (work ? (sub != null ? subjectIcon(sub) : (f.taskId != null ? Ic.target : Ic.timer)) : Ic.coffee);
     return LayoutBuilder(builder: (context, box) {
       final roomy = box.maxWidth >= 380;
@@ -273,7 +276,7 @@ class _Pill extends StatelessWidget {
                 haptic();
                 f.running ? f.pause() : f.start();
               }),
-              if (!locked) IconBtn(Ic.check, tip: tr('Finish', 'Terminar'), color: C.text2, onTap: onFinish) else SizedBox.square(dimension: 32, child: Icon(IcF.lock, size: 14, color: C.faint)),
+              Btn(tr('Finish', 'Terminar'), dense: true, pill: true, onTap: onFinish),
             ],
           ]),
         ),

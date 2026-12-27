@@ -24,6 +24,7 @@ import 'focus_faces.dart';
 import 'focus_scene.dart' show SceneShade;
 import 'focus_tasks.dart';
 import '../../app/icons.dart';
+import '../motion/calm_ticker.dart';
 import '../pickers.dart';
 import '../mascot.dart';
 import '../../logic/flashcards.dart' show subjectSlug;
@@ -43,7 +44,6 @@ class FocusController extends ChangeNotifier {
   int elapsed = 0;
   int cycle = 0;
   String? taskId;
-  String? habitId;
 
   String? subjectId;
   String? topicId;
@@ -134,7 +134,7 @@ class FocusController extends ChangeNotifier {
         cycle,
         stopwatch ? 1 : 0,
         taskId ?? '',
-        habitId ?? '',
+        '',
         subjectId ?? '',
         topicId ?? '',
       ].join('|');
@@ -150,7 +150,6 @@ class FocusController extends ChangeNotifier {
     cycle = int.tryParse(p[5]) ?? 0;
     stopwatch = p[6] == '1';
     taskId = p[7].isEmpty ? null : p[7];
-    habitId = p[8].isEmpty ? null : p[8];
     subjectId = p.length < 11 || p[9].isEmpty ? null : p[9];
     topicId = p.length < 11 || p[10].isEmpty ? null : p[10];
     final since = DateTime.tryParse(p[2]);
@@ -170,12 +169,6 @@ class FocusController extends ChangeNotifier {
       _watchLife();
       if (keepAwake) WakelockPlus.enable().catchError((_) {});
     }
-    notifyListeners();
-  }
-
-  void setHabit(String? id) {
-    habitId = id;
-    _persist();
     notifyListeners();
   }
 
@@ -254,7 +247,7 @@ class FocusController extends ChangeNotifier {
   }
 
   void _record(int minutes) {
-    final s = FocusSession(id: newId(), start: _startedAt ?? DateTime.now(), minutes: minutes, taskId: taskId, habitId: habitId, subjectId: subjectId, topicId: topicId);
+    final s = FocusSession(id: newId(), start: _startedAt ?? DateTime.now(), minutes: minutes, taskId: taskId, subjectId: subjectId, topicId: topicId);
     _s.addSession(s);
     lastSession = s.id;
     final sub = subjectId == null ? null : Vault.instance.subjects[subjectId];
@@ -295,7 +288,7 @@ String? sessionTitle(FocusSession x) {
     final t = sub.topics.where((t) => t.id == x.topicId).firstOrNull;
     return t == null ? sub.name : '${sub.name} · ${t.name}';
   }
-  return x.habitId == null ? null : s.habits[x.habitId]?.name ?? tr('Habit', 'Hábito');
+  return null;
 }
 
 String _clock(int secs) {
@@ -335,6 +328,12 @@ class RollingText extends StatelessWidget {
   }
 }
 
+Future<bool> mayFinish(BuildContext context) async {
+  final f = FocusController.instance;
+  if (!(f.running && f.strict && f.phase == FocusPhase.work && !f.stopwatch)) return true;
+  return confirmSq(context, tr('Finish now?', '¿Terminar ya?'), tr('You chose not to pause. What you have done so far is saved.', 'Elegiste no hacer pausas. Lo que llevas hecho se guarda.'), ok: tr('Finish', 'Terminar'));
+}
+
 class DotProgress extends StatefulWidget {
   const DotProgress({super.key, required this.value, required this.color, required this.count, required this.running, this.ghost, this.spread = false});
   final bool spread;
@@ -348,24 +347,35 @@ class DotProgress extends StatefulWidget {
   State<DotProgress> createState() => _DotProgressState();
 }
 
-class _DotProgressState extends State<DotProgress> with SingleTickerProviderStateMixin {
-  late final _blink = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+class _DotProgressState extends State<DotProgress> {
+  final _blink = ValueNotifier<double>(0);
+  late final _beat = CalmTicker((e) {
+    final k = e.inMilliseconds / 900 % 2;
+    _blink.value = k > 1 ? 2 - k : k;
+  });
 
   @override
   void initState() {
     super.initState();
-    if (widget.running && !AppState.instance.reduceMotion) _blink.repeat(reverse: true);
+    if (widget.running && !AppState.instance.reduceMotion) _beat.start();
   }
 
   @override
   void didUpdateWidget(DotProgress old) {
     super.didUpdateWidget(old);
-    if (widget.running && !AppState.instance.reduceMotion && !_blink.isAnimating) _blink.repeat(reverse: true);
-    if (!widget.running && _blink.isAnimating) _blink.stop();
+    if (widget.running && !AppState.instance.reduceMotion && !_beat.isActive) _beat.start();
+    if (!widget.running && _beat.isActive) _beat.stop();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _beat.awake = TickerMode.valuesOf(context).enabled;
   }
 
   @override
   void dispose() {
+    _beat.dispose();
     _blink.dispose();
     super.dispose();
   }
@@ -418,7 +428,7 @@ class FocusView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final f = FocusController.instance;
-    context.select<FocusController, Object>((x) => (x.running, x.phase, x.stopwatch, x.cycle, x.taskId, x.subjectId, x.topicId, x.habitId, x.lastSession, x.elapsed > 0));
+    context.select<FocusController, Object>((x) => (x.running, x.phase, x.stopwatch, x.cycle, x.taskId, x.subjectId, x.topicId, x.lastSession, x.elapsed > 0));
     final s = context.watch<AppState>();
     final tq = Tq.of(context);
     final ink = FocusInk.of(s);
@@ -431,7 +441,6 @@ class FocusView extends StatelessWidget {
     final task = f.taskId == null ? null : s.tasks[f.taskId];
     final sub = f.subjectId == null ? null : context.watch<Vault>().subjects[f.subjectId];
     final topic = sub?.topics.where((t) => t.id == f.topicId).firstOrNull;
-    final habit = f.habitId == null ? null : s.habits[f.habitId];
     final last = f.lastSession == null ? null : s.sessions[f.lastSession];
     final justDone = last != null && DateTime.now().difference(last.start.add(Duration(minutes: last.minutes))).inMinutes < 15;
     final askNote = justDone && last.note.isEmpty;
@@ -543,7 +552,7 @@ class FocusView extends StatelessWidget {
               ),
               SizedBox(height: flat ? Sp.sm : Sp.x2),
               Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: [
-                RoundGlass(icon: Ic.rotateCcw, tip: tr('Finish', 'Terminar'), visible: started && !(f.strict && f.running), onTap: f.stop),
+                RoundGlass(icon: Ic.check, tip: tr('Finish', 'Terminar'), visible: started, onTap: () async => await mayFinish(context) ? f.stop() : null),
                 const SizedBox(width: Sp.xl),
                 PlayButton(f: f, color: color),
                 const SizedBox(width: Sp.xl),
@@ -575,22 +584,6 @@ class FocusView extends StatelessWidget {
                           style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: task != null || sub != null ? C.text : C.muted)),
                     ),
                   ]),
-                ),
-              ),
-              if (!resting) const SizedBox(height: Sp.sm),
-              if (!resting) Pressable(
-                onTap: () => _pickHabit(context),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  child: SceneShade(child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(Ic.flame, size: 14, color: habit != null ? (scene ? habit.colorValue : C.ink(habit.colorValue)) : ink.faint),
-                    const SizedBox(width: 6),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 260),
-                      child: Text(habit?.name ?? tr('Count toward a habit', 'Contar para un hábito'),
-                          maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: habit != null ? ink.muted : ink.faint)),
-                    ),
-                  ])),
                 ),
               ),
               if (askNote) ...[
@@ -790,15 +783,6 @@ class FocusView extends StatelessWidget {
         );
       },
     );
-  }
-
-  Future<void> _pickHabit(BuildContext context) async {
-    final s = AppState.instance;
-    final r = await _pickFrom(context, tr('When done, count toward…', 'Al acabar, suma a…'), [
-      ('', tr('No habit', 'Ningún hábito'), null),
-      for (final h in s.activeHabits) (h.id, h.name, h.colorValue),
-    ]);
-    if (r != null) FocusController.instance.setHabit(r.isEmpty ? null : r);
   }
 
   static Future<String?> _pickFrom(BuildContext context, String title, List<(String, String, Color?)> items) {
@@ -1093,7 +1077,7 @@ class _SessionIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final sub = x.taskId != null || x.subjectId == null ? null : Vault.instance.subjects[x.subjectId];
     if (sub != null) return Icon(subjectIcon(sub), size: size, color: pigment(Color(sub.color)));
-    return Icon(x.taskId != null ? Ic.squareCheck : (x.habitId != null ? Ic.flame : Ic.timer), size: size, color: C.faint);
+    return Icon(x.taskId != null ? Ic.squareCheck : Ic.timer, size: size, color: C.faint);
   }
 }
 
@@ -1184,7 +1168,7 @@ class FocusClock extends StatelessWidget {
                 ),
               'cards' => CardsFace(text: text, dark: ink.scene || !C.light, limit: w, maxHeight: maxHeight),
               'plain' => PlainFace(text: text, on: on, size: plain, maxHeight: maxHeight),
-              _ => DotMatrixText(text: text, on: on, off: on.withValues(alpha: ink.scene ? .14 : (zen ? .08 : .06)), maxPitch: pitch),
+              _ => DotMatrixText(text: text, on: on, off: on.withValues(alpha: ink.scene ? .1 : (zen ? .08 : .06)), maxPitch: pitch),
             },
           ),
         ),
@@ -1197,7 +1181,7 @@ class FocusClock extends StatelessWidget {
         ),
       ],
     ]);
-    return ClockSpot(child: face == 'canvas' || face == 'day' ? body : SceneShade(big: true, child: body));
+    return ClockSpot(child: face == 'canvas' || face == 'day' ? body : SceneShade(big: true, thin: !const {'ring', 'cards', 'plain', 'brush'}.contains(face), child: body));
   }
 }
 
