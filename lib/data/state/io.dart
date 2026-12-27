@@ -12,7 +12,6 @@ extension ImportExport on AppState {
       'exportedAt': DateTime.now().toIso8601String(),
       'lists': [for (final l in lists.values) l.toJson()],
       'tasks': [for (final t in tasks.values) t.toJson()],
-      'habits': [for (final h in habits.values) h.toJson()],
       'focus': [for (final s in sessions.values) s.toJson()],
       'countdowns': [for (final c in countdowns.values) c.toJson()],
       'filters': [for (final f in filters.values) f.toJson()],
@@ -48,7 +47,6 @@ extension ImportExport on AppState {
 
       each('lists', (m) => TaskList.fromJson(m).toJson());
       each('tasks', (m) => Task.fromJson(m).toJson());
-      each('habits', (m) => Habit.fromJson(m).toJson());
       each('focus', (m) => FocusSession.fromJson(m).toJson());
       each('countdowns', (m) => Countdown.fromJson(m).toJson());
       each('filters', (m) => SavedFilter.fromJson(m).toJson());
@@ -71,7 +69,7 @@ extension ImportExport on AppState {
         if (e.key != 'seeded' && !_secret('${e.key}') && !_volatile('${e.key}')) _settings.put(e.key, e.value);
       }
     }
-    Habit.weekStart = weekStart;
+    firstWeekday = weekStart;
     final vault = j['vault'];
     if (vault is Map && Vault.instance.ready) n += Vault.instance.importMap(vault);
     _changed();

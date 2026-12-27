@@ -25,7 +25,7 @@ export 'postit.dart';
 part 'state/query.dart';
 part 'state/tasks.dart';
 part 'state/organize.dart';
-part 'state/habits.dart';
+part 'state/focus.dart';
 part 'state/calendar.dart';
 part 'state/io.dart';
 part 'state/postits.dart';
@@ -122,7 +122,6 @@ class AppState extends ChangeNotifier with QuietNotify {
 
   late Box<String> _tasksBox;
   late Box<String> _listsBox;
-  late Box<String> _habitsBox;
   late Box<String> _focusBox;
   late Box<String> _countdownBox;
   late Box<String> _filtersBox;
@@ -134,7 +133,6 @@ class AppState extends ChangeNotifier with QuietNotify {
 
   final Map<String, Task> tasks = {};
   final Map<String, TaskList> lists = {};
-  final Map<String, Habit> habits = {};
   final Map<String, FocusSession> sessions = {};
   final Map<String, Countdown> countdowns = {};
   final Map<String, SavedFilter> filters = {};
@@ -166,7 +164,6 @@ class AppState extends ChangeNotifier with QuietNotify {
     await Future.wait([
       openBoxSafe<String>('tasks').then((b) => s._tasksBox = b),
       openBoxSafe<String>('lists').then((b) => s._listsBox = b),
-      openBoxSafe<String>('habits').then((b) => s._habitsBox = b),
       openBoxSafe<String>('focus').then((b) => s._focusBox = b),
       openBoxSafe<String>('countdowns').then((b) => s._countdownBox = b),
       openBoxSafe<String>('filters').then((b) => s._filtersBox = b),
@@ -179,7 +176,7 @@ class AppState extends ChangeNotifier with QuietNotify {
       if (alongside != null) alongside(),
     ]);
     s._readAll();
-    Habit.weekStart = s.weekStart;
+    firstWeekday = s.weekStart;
     if (s._settings.get('seeded') != true) s._seed();
     s._purgeOldTrash();
     s.cleanOrphanFiles();
@@ -189,7 +186,7 @@ class AppState extends ChangeNotifier with QuietNotify {
 
   void reloadFromDisk() {
     _readAll();
-    Habit.weekStart = weekStart;
+    firstWeekday = weekStart;
     _changed();
   }
 
@@ -206,7 +203,6 @@ class AppState extends ChangeNotifier with QuietNotify {
 
     read(_tasksBox, tasks, Task.fromJson, (t) => t.id);
     read(_listsBox, lists, TaskList.fromJson, (t) => t.id);
-    read(_habitsBox, habits, Habit.fromJson, (t) => t.id);
     read(_focusBox, sessions, FocusSession.fromJson, (t) => t.id);
     read(_countdownBox, countdowns, Countdown.fromJson, (t) => t.id);
     read(_filtersBox, filters, SavedFilter.fromJson, (t) => t.id);
@@ -249,9 +245,6 @@ class AppState extends ChangeNotifier with QuietNotify {
       tasks[t.id] = t;
       _put(_tasksBox, t.id, t.toJson());
     }
-    final h = Habit(id: newId(), name: tr('Drink water', 'Beber agua'), emoji: 'drop', color: 0xFF4F90EC, goal: 8, unit: 'vasos', createdAt: now);
-    habits[h.id] = h;
-    _put(_habitsBox, h.id, h.toJson());
     _settings.put('seeded', true);
   }
 
@@ -287,7 +280,6 @@ class AppState extends ChangeNotifier with QuietNotify {
   Box<String> _box(String name) => switch (name) {
         'tasks' => _tasksBox,
         'lists' => _listsBox,
-        'habits' => _habitsBox,
         'focus' => _focusBox,
         'filters' => _filtersBox,
         'calsources' => _sourcesBox,
@@ -422,18 +414,13 @@ class AppState extends ChangeNotifier with QuietNotify {
     _store('lists', l.id, l.toJson());
   }
 
-  void _saveHabit(Habit h) {
-    habits[h.id] = h;
-    _store('habits', h.id, h.toJson());
-  }
-
   void _removeTask(String id) {
     tasks.remove(id);
     _drop('tasks', id);
   }
 
   Future<void> flushDisk() async {
-    for (final b in <Box>[_tasksBox, _listsBox, _habitsBox, _focusBox, _countdownBox, _filtersBox, _sourcesBox, _eventsBox, _postItsBox, _filesBox, _settings]) {
+    for (final b in <Box>[_tasksBox, _listsBox, _focusBox, _countdownBox, _filtersBox, _sourcesBox, _eventsBox, _postItsBox, _filesBox, _settings]) {
       if (b.isOpen) await b.flush();
     }
   }
@@ -447,7 +434,7 @@ class AppState extends ChangeNotifier with QuietNotify {
 
   void setSetting(String key, Object? value) {
     value == null ? _settings.delete(key) : _settings.put(key, value);
-    if (key == 'weekStart') Habit.weekStart = weekStart;
+    if (key == 'weekStart') firstWeekday = weekStart;
     if (key == 'showCompleted') Task.kept.clear();
     notifyListeners();
   }

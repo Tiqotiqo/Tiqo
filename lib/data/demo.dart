@@ -14,27 +14,6 @@ void seedDemo(AppState s) {
     final at = DateTime(day.year, day.month, day.day, 9 + (i * 5) % 11, (i * 17) % 60);
     s.addTask(Task(id: newId(), title: done[i % done.length], status: TaskStatus.done, completedAt: at, due: at, createdAt: addDays(at, -1), updatedAt: at));
   }
-  for (final (name, glyph, color, every) in [('Leer 20 minutos', 'book', 0xFF4F90EC, 1), ('Ejercicio', 'barbell', 0xFFF2675A, 2), ('Meditar', 'leaf', 0xFF4DBD72, 1)]) {
-    final log = <String, int>{
-      for (var i = 1; i < 60; i++)
-        if ((i * 7 + name.length) % 10 < (every == 1 ? 7 : 5)) dayKey(addDays(today, -i)): 1,
-    };
-    s.saveHabit(Habit(id: newId(), name: name, emoji: glyph, color: color, log: log, createdAt: addDays(today, -60), order: 1));
-  }
-  s.saveHabit(Habit(
-    id: newId(),
-    name: 'Sin azúcar',
-    emoji: 'donut',
-    color: 0xFFEC7096,
-    quit: true,
-    why: 'Quiero dormir mejor y no tener bajones por la tarde',
-    area: 'Salud',
-    part: HabitPart.afternoon,
-    log: {for (final i in [9, 17, 23]) dayKey(addDays(today, -i)): 1},
-    pauses: [[dayKey(addDays(today, -31)), dayKey(addDays(today, -27))]],
-    createdAt: addDays(today, -40),
-    order: 2,
-  ));
   for (final (t, d, e, c, y) in [
     ('Viaje a Lisboa', 12, 'plane', 0xFF4F90EC, false),
     ('Cumpleaños de Ana', 47, 'cake', 0xFFF2675A, true),
@@ -453,20 +432,6 @@ void seedDemoStress(AppState s) {
   }
   for (var i = 0; i < 6; i++) {
     s.addTask(Task(id: newId(), title: 'Atrasada número ${i + 1} con un texto medianamente largo', listId: short.id, due: addDays(today, -(i * 9 + 3)), createdAt: now, updatedAt: now));
-  }
-  const names = ['Beber dos litros de agua repartidos a lo largo de todo el día', 'Yoga', 'Leer 30 páginas de un libro de no ficción', 'Sin redes sociales después de las diez de la noche', 'Paseo', 'Diario'];
-  for (var i = 0; i < names.length; i++) {
-    s.saveHabit(Habit(
-      id: newId(),
-      name: names[i],
-      emoji: const ['drop', 'meditate', 'book', 'phone', 'walk', 'pen'][i],
-      color: const [0xFF2E9BFF, 0xFF9B7BFF, 0xFFFFB020, 0xFFEC7096, 0xFF4DBD72, 0xFF00BCD4][i],
-      goal: i == 0 ? 8 : 1,
-      unit: i == 0 ? 'vasos' : '',
-      log: {for (var d = 0; d < 400; d++) if ((d * (i + 3)) % 7 < 5) dayKey(addDays(today, -d)): i == 0 ? 8 : 1},
-      createdAt: addDays(today, -400),
-      order: 10.0 + i,
-    ));
   }
   s.saveCountdown(Countdown(id: newId(), title: 'Viaje de fin de carrera a Japón con todo el grupo de la universidad', date: addDays(today, 412), emoji: 'plane', color: 0xFF2E9BFF));
   s.saveCountdown(Countdown(id: newId(), title: 'Hoy', date: today, emoji: 'cake', color: 0xFFEC7096));

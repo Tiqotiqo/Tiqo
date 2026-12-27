@@ -210,7 +210,6 @@ class Task {
     List<TaskComment>? comments,
     List<TaskEvent>? history,
     List<Attachment>? attachments,
-    this.habitId,
     this.bookId,
     this.template = false,
     this.started = false,
@@ -258,7 +257,6 @@ class Task {
   List<TaskEvent> history;
   List<Attachment> attachments;
 
-  String? habitId;
   String? bookId;
   bool template;
 
@@ -322,7 +320,6 @@ class Task {
         'comments': [for (final c in comments) c.toJson()],
         'history': [for (final h in history) h.toJson()],
         'attachments': [for (final a in attachments) a.toJson()],
-        'habitId': habitId,
         if (bookId != null) 'bookId': bookId,
         'template': template,
         'started': started,
@@ -362,7 +359,6 @@ class Task {
         comments: [for (final c in (j['comments'] as List? ?? const [])) TaskComment.fromJson(c as Map)],
         history: [for (final h in (j['history'] as List? ?? const [])) TaskEvent.fromJson(h as Map)],
         attachments: [for (final a in (j['attachments'] as List? ?? const [])) Attachment.fromJson(a as Map)],
-        habitId: j['habitId'] as String?,
         bookId: j['bookId'] as String?,
         template: j['template'] == true,
         started: j['started'] == true,
@@ -439,314 +435,9 @@ class TaskList {
       );
 }
 
-enum HabitPart { any, morning, afternoon, evening }
-
 int calDays(DateTime a, DateTime b) => DateTime.utc(b.year, b.month, b.day).difference(DateTime.utc(a.year, a.month, a.day)).inDays;
 
-class Habit {
-  Habit({
-    required this.id,
-    required this.name,
-    this.emoji = '✨',
-    this.color = 0xFF4DBD72,
-    List<int>? weekdays,
-    this.timesPerWeek = 0,
-    this.goal = 1,
-    this.unit = '',
-    this.part = HabitPart.any,
-    Map<String, int>? log,
-    Map<String, String>? notes,
-    this.archived = false,
-    required this.createdAt,
-    this.order = 0,
-    this.targetDays = 0,
-    this.everyDays = 0,
-    this.reminder,
-    Map<String, int>? mood,
-    this.start,
-    this.end,
-    this.quit = false,
-    this.limit = 0,
-    this.why = '',
-    this.area = '',
-    List<int>? reminders,
-    List<String>? skips,
-    List<List<String>>? pauses,
-    Map<String, int>? pastGoals,
-  })  : weekdays = weekdays ?? [],
-        log = log ?? {},
-        notes = notes ?? {},
-        mood = mood ?? {},
-        reminders = reminders ?? [],
-        skips = skips ?? [],
-        pauses = pauses ?? [],
-        pastGoals = pastGoals ?? {};
-
-  final String id;
-  String name;
-  String emoji;
-  int color;
-  List<int> weekdays;
-  int timesPerWeek;
-  int goal;
-  String unit;
-  HabitPart part;
-  Map<String, int> log;
-  Map<String, String> notes;
-  bool archived;
-  DateTime createdAt;
-  double order;
-  int targetDays;
-
-  int everyDays;
-
-  int? reminder;
-
-  Map<String, int> mood;
-  DateTime? start;
-  DateTime? end;
-
-  bool quit;
-
-  int limit;
-
-  String why;
-
-  String area;
-
-  List<int> reminders;
-
-  List<String> skips;
-
-  List<List<String>> pauses;
-
-  Map<String, int> pastGoals;
-
-  Color get colorValue => Color(color);
-
-  static int weekStart = 1;
-
-  static DateTime weekOf(DateTime d) => DateTime(d.year, d.month, d.day - (d.weekday - weekStart) % 7);
-
-  bool get timed => const {'min', 'mins', 'minutos', 'minuto', 'minutes', 'm'}.contains(unit.trim().toLowerCase());
-
-  List<int> get allReminders => {?reminder, ...reminders}.toList()..sort();
-
-  bool restOn(DateTime d) {
-    final k = dayKey(d);
-    if (skips.contains(k)) return true;
-    for (final p in pauses) {
-      if (p.length == 2 && k.compareTo(p[0]) >= 0 && k.compareTo(p[1]) <= 0) return true;
-    }
-    return false;
-  }
-
-  int goalOn(DateTime d) {
-    if (pastGoals.isEmpty) return goal;
-    final k = dayKey(d);
-    String? best;
-    for (final until in pastGoals.keys) {
-      if (k.compareTo(until) <= 0 && (best == null || until.compareTo(best) < 0)) best = until;
-    }
-    return best == null ? goal : pastGoals[best]!;
-  }
-
-  void setGoal(int value, DateTime today) {
-    if (value == goal) return;
-    if (log.isNotEmpty) pastGoals.putIfAbsent(dayKey(DateTime(today.year, today.month, today.day - 1)), () => goal);
-    goal = value;
-  }
-
-  bool activeOn(DateTime d) {
-    final x = dateOnly(d);
-    if (start != null && x.isBefore(dateOnly(start!))) return false;
-    if (end != null && x.isAfter(dateOnly(end!))) return false;
-    return true;
-  }
-
-  bool scheduledOn(DateTime d) {
-    if (!activeOn(d) || restOn(d)) return false;
-    if (everyDays > 1) return calDays(dateOnly(start ?? createdAt), dateOnly(d)) % everyDays == 0;
-    if (timesPerWeek > 0) return !weekGoalMet(d) || doneOn(d);
-    return weekdays.isEmpty || weekdays.contains(d.weekday);
-  }
-
-  int doneInWeek(DateTime d) {
-    final first = weekOf(d);
-    final self = dateOnly(d);
-    var n = 0;
-    for (var i = 0; i < 7; i++) {
-      final x = DateTime(first.year, first.month, first.day + i);
-      if (x != self && doneOn(x)) n++;
-    }
-    return n;
-  }
-
-  bool weekGoalMet(DateTime d) => timesPerWeek > 0 && doneInWeek(d) >= timesPerWeek;
-
-  int countOn(DateTime d) => log[dayKey(d)] ?? 0;
-
-  bool doneOn(DateTime d) {
-    if (quit) {
-      final x = dateOnly(d);
-      if (x.isAfter(dateOnly(DateTime.now())) || x.isBefore(firstDay) || !activeOn(x) || restOn(d)) return false;
-      return countOn(d) <= limit;
-    }
-    return countOn(d) >= goalOn(d);
-  }
-
-  bool _weekFailed(DateTime d, DateTime today) {
-    if (timesPerWeek <= 0) return true;
-    final begin = weekOf(d);
-    final last = DateTime(begin.year, begin.month, begin.day + 6);
-    if (!last.isBefore(dateOnly(today))) return false;
-    final first = firstDay;
-    var n = 0;
-    var open = 0;
-    for (var i = 0; i < 7; i++) {
-      final x = DateTime(begin.year, begin.month, begin.day + i);
-      if (doneOn(x)) n++;
-      if (!x.isBefore(first) && activeOn(x) && !restOn(x)) open++;
-    }
-    return n < (open < timesPerWeek ? open : timesPerWeek);
-  }
-
-  bool relapseOn(DateTime d) => quit && !restOn(d) && countOn(d) > limit;
-
-  int currentStreak(DateTime today) {
-    var d = dateOnly(today);
-    if (relapseOn(d)) return 0;
-    if (!doneOn(d)) d = DateTime(d.year, d.month, d.day - 1);
-    var streak = 0;
-    final start = firstDay;
-    final failed = <DateTime, bool>{};
-    while (!d.isBefore(start)) {
-      if (doneOn(d)) {
-        streak++;
-      } else if (relapseOn(d)) {
-        break;
-      } else if (timesPerWeek > 0) {
-        if (failed.putIfAbsent(weekOf(d), () => _weekFailed(d, today))) break;
-      } else if (scheduledOn(d)) {
-        break;
-      }
-      d = DateTime(d.year, d.month, d.day - 1);
-      if (log.isEmpty && !quit) break;
-    }
-    return streak;
-  }
-
-  int bestStreak() {
-    if (log.isEmpty && !quit) return 0;
-    final keys = log.keys.toList()..sort();
-    final today = dateOnly(DateTime.now());
-    var d = quit ? firstDay : DateTime.parse(keys.first);
-    final end = quit ? today : DateTime.parse(keys.last);
-    var best = 0;
-    var run = 0;
-    final failed = <DateTime, bool>{};
-    while (!d.isAfter(end)) {
-      if (doneOn(d)) {
-        run++;
-        if (run > best) best = run;
-      } else if (relapseOn(d) || (timesPerWeek > 0 ? failed.putIfAbsent(weekOf(d), () => _weekFailed(d, today)) : scheduledOn(d))) {
-        run = 0;
-      }
-      d = DateTime(d.year, d.month, d.day + 1);
-    }
-    final now = currentStreak(today);
-    return now > best ? now : best;
-  }
-
-  DateTime get firstDay {
-    var f = dateOnly(start != null && start!.isBefore(createdAt) ? start! : createdAt);
-    if (!quit) {
-      for (final k in log.keys) {
-        final d = DateTime.tryParse(k);
-        if (d != null && d.isBefore(f)) f = d;
-      }
-    }
-    return f;
-  }
-
-  double rate(DateTime today, {int days = 30}) {
-    var scheduled = 0;
-    var done = 0;
-    final first = firstDay;
-    for (var i = 0; i < days; i++) {
-      final d = DateTime(today.year, today.month, today.day - i);
-      if (d.isBefore(first)) break;
-      if (i == 0 && !doneOn(d) && !relapseOn(d)) continue;
-      if (scheduledOn(d)) {
-        scheduled++;
-        if (doneOn(d)) done++;
-      }
-    }
-    return scheduled == 0 ? 0 : done / scheduled;
-  }
-
-  Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'emoji': emoji,
-        'color': color,
-        'weekdays': weekdays,
-        'timesPerWeek': timesPerWeek,
-        'goal': goal,
-        'unit': unit,
-        'part': part.name,
-        'log': log,
-        'notes': notes,
-        'archived': archived,
-        'createdAt': createdAt.toIso8601String(),
-        'order': order,
-        'targetDays': targetDays,
-        'everyDays': everyDays,
-        'reminder': reminder,
-        'mood': mood,
-        'start': start?.toIso8601String(),
-        'end': end?.toIso8601String(),
-        if (quit) 'quit': true,
-        if (limit != 0) 'limit': limit,
-        if (why.isNotEmpty) 'why': why,
-        if (area.isNotEmpty) 'area': area,
-        if (reminders.isNotEmpty) 'reminders': reminders,
-        if (skips.isNotEmpty) 'skips': skips,
-        if (pauses.isNotEmpty) 'pauses': pauses,
-        if (pastGoals.isNotEmpty) 'pastGoals': pastGoals,
-      };
-
-  factory Habit.fromJson(Map j) => Habit(
-        id: j['id'] as String,
-        name: j['name'] as String? ?? '',
-        emoji: j['emoji'] as String? ?? '✨',
-        color: upColor((j['color'] as num?)?.toInt() ?? 0xFF4DBD72),
-        weekdays: [for (final w in (j['weekdays'] as List? ?? const [])) (w as num).toInt()],
-        timesPerWeek: (j['timesPerWeek'] as num?)?.toInt() ?? 0,
-        goal: (j['goal'] as num?)?.toInt() ?? 1,
-        unit: j['unit'] as String? ?? '',
-        part: _enum(HabitPart.values, j['part'], HabitPart.any),
-        log: {for (final e in (j['log'] as Map? ?? const {}).entries) e.key as String: (e.value as num).toInt()},
-        notes: {for (final e in (j['notes'] as Map? ?? const {}).entries) e.key as String: e.value as String},
-        archived: j['archived'] == true,
-        createdAt: _date(j['createdAt']) ?? DateTime.now(),
-        order: (j['order'] as num?)?.toDouble() ?? 0,
-        targetDays: (j['targetDays'] as num?)?.toInt() ?? 0,
-        everyDays: (j['everyDays'] as num?)?.toInt() ?? 0,
-        reminder: (j['reminder'] as num?)?.toInt(),
-        mood: {for (final e in (j['mood'] as Map? ?? const {}).entries) e.key as String: (e.value as num).toInt()},
-        start: _date(j['start']),
-        end: _date(j['end']),
-        quit: j['quit'] == true,
-        limit: (j['limit'] as num?)?.toInt() ?? 0,
-        why: j['why'] as String? ?? '',
-        area: j['area'] as String? ?? '',
-        reminders: [for (final r in (j['reminders'] as List? ?? const [])) (r as num).toInt()],
-        skips: [for (final k in (j['skips'] as List? ?? const [])) k as String],
-        pauses: [for (final p in (j['pauses'] as List? ?? const [])) [for (final k in p as List) k as String]],
-        pastGoals: {for (final e in (j['pastGoals'] as Map? ?? const {}).entries) e.key as String: (e.value as num).toInt()},
-      );
-}
+int firstWeekday = 1;
 
 class SavedFilter {
   SavedFilter({
@@ -872,29 +563,25 @@ class CalSource {
 }
 
 class FocusSession {
-  FocusSession({required this.id, required this.start, required this.minutes, this.taskId, this.habitId, this.subjectId, this.topicId, this.note = '', this.counted = 0});
+  FocusSession({required this.id, required this.start, required this.minutes, this.taskId, this.subjectId, this.topicId, this.note = ''});
 
   final String id;
   DateTime start;
   int minutes;
   String? taskId;
-  String? habitId;
   String? subjectId;
   String? topicId;
   String note;
 
-  int counted;
 
   Map<String, dynamic> toJson() => {
         'id': id,
         'start': start.toIso8601String(),
         'minutes': minutes,
         'taskId': taskId,
-        'habitId': habitId,
         if (subjectId != null) 'subjectId': subjectId,
         if (topicId != null) 'topicId': topicId,
         'note': note,
-        if (counted != 0) 'counted': counted,
       };
 
   factory FocusSession.fromJson(Map j) => FocusSession(
@@ -902,11 +589,9 @@ class FocusSession {
         start: _date(j['start']) ?? DateTime.now(),
         minutes: (j['minutes'] as num?)?.toInt() ?? 0,
         taskId: j['taskId'] as String?,
-        habitId: j['habitId'] as String?,
         subjectId: j['subjectId'] as String?,
         topicId: j['topicId'] as String?,
         note: j['note'] as String? ?? '',
-        counted: (j['counted'] as num?)?.toInt() ?? 0,
       );
 }
 
@@ -961,10 +646,4 @@ class Countdown {
         emoji: j['emoji'] as String? ?? '🎉',
         color: upColor((j['color'] as num?)?.toInt() ?? 0xFFF2675A),
       );
-}
-
-int habitStep(int goal) {
-  if (goal <= 12) return 1;
-  final q = (goal / 4).ceil();
-  return q <= 5 ? q : ((q + 4) ~/ 5) * 5;
 }

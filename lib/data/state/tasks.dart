@@ -104,24 +104,12 @@ extension TaskOps on AppState {
     }
     if (undoOnly(Task.kept[t.id], clean: true)) return false;
     _action(tr('Reopen task', 'Reabrir tarea'), () {
-      final day = t.completedAt ?? DateTime.now();
-      final wasDone = t.status == TaskStatus.done;
       t.status = TaskStatus.open;
       t.completedAt = null;
       _log(t, tr('Reopened', 'Reabierta'));
       _saveTask(t);
-      if (wasDone) _habitStep(t, -1, day);
     });
     return false;
-  }
-
-  void _habitStep(Task t, int delta, DateTime day) {
-    final h = t.habitId == null ? null : habits[t.habitId];
-    if (h == null || h.quit) return;
-    final k = dayKey(day);
-    final v = (h.log[k] ?? 0) + delta;
-    v <= 0 ? h.log.remove(k) : h.log[k] = v;
-    _saveHabit(h);
   }
 
   void complete(Task t, {bool keep = true}) {
@@ -174,7 +162,6 @@ extension TaskOps on AppState {
       }
       _saveTask(t);
       _wakeParent(t);
-      _habitStep(t, 1, now);
     });
     if (keep && copyId != null) Task.kept[copyId!] = undoMark;
   }
@@ -187,11 +174,8 @@ extension TaskOps on AppState {
     }
     _action(stage == 1 ? tr('Start', 'Empezar') : tr('To do', 'Por hacer'), () {
       if (t.status != TaskStatus.open) {
-        final day = t.completedAt ?? DateTime.now();
-        final wasDone = t.status == TaskStatus.done;
         t.status = TaskStatus.open;
         t.completedAt = null;
-        if (wasDone) _habitStep(t, -1, day);
       }
       t.started = stage == 1;
       t.held = stage == 0;

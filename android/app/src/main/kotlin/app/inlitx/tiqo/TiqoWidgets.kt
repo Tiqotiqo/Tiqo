@@ -53,7 +53,6 @@ abstract class TiqoWidget(private val kind: String, private val open: String, pr
 }
 
 class TodayWidget : TiqoWidget("today", "today", "add")
-class HabitsWidget : TiqoWidget("habits", "habits")
 class WeekWidget : TiqoWidget("week", "calendar")
 class FocusWidget : TiqoWidget("focus", "focus")
 class CountdownWidget : TiqoWidget("countdown", "countdowns")
