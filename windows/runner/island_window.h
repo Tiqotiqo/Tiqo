@@ -1,8 +1,10 @@
 #ifndef RUNNER_ISLAND_WINDOW_H_
 #define RUNNER_ISLAND_WINDOW_H_
 
+#include <flutter/encodable_value.h>
 #include <flutter_windows.h>
 #include <windows.h>
+#include <ole2.h>
 
 #include <cstdint>
 #include <functional>
@@ -23,14 +25,18 @@ FLUTTER_EXPORT FlutterDesktopEngineRef FlutterDesktopEngineForId(
     int64_t engine_id);
 }
 
+class IslandDropTarget;
+
 class IslandWindow {
  public:
-  IslandWindow(FlutterDesktopEngineRef engine,
-               std::function<void(const char*, bool)> notify);
+  using Notify = std::function<void(const char*, flutter::EncodableValue)>;
+
+  IslandWindow(FlutterDesktopEngineRef engine, Notify notify);
   ~IslandWindow();
 
   bool Create();
   int64_t view_id() const { return view_id_; }
+  bool hidden() const { return hidden_; }
   void SetShape(const std::vector<POINT>& points);
   void TakeKeyboard(bool take);
   void SetSize(int width, int height);
@@ -45,7 +51,8 @@ class IslandWindow {
 
   FlutterDesktopEngineRef engine_;
   FlutterDesktopViewControllerRef controller_ = nullptr;
-  std::function<void(const char*, bool)> notify_;
+  Notify notify_;
+  IslandDropTarget* drop_ = nullptr;
   HWND window_ = nullptr;
   HWND content_ = nullptr;
   HWND previous_ = nullptr;

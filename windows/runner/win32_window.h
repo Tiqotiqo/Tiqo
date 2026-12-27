@@ -37,6 +37,8 @@ class Win32Window {
 
   void SetQuitOnClose(bool quit_on_close);
 
+  void SetLook(bool light);
+
   RECT GetClientArea();
 
  protected:

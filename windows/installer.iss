@@ -37,6 +37,10 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 Source: "..\build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
+[Registry]
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "Tiqo"; Flags: dontcreatekey uninsdeletevalue
+Root: HKCU; Subkey: "Software\Tiqo"; ValueType: none; Flags: dontcreatekey uninsdeletekey
+
 [Icons]
 Name: "{autoprograms}\Tiqotiqo"; Filename: "{app}\tiqo.exe"
 Name: "{autodesktop}\Tiqotiqo"; Filename: "{app}\tiqo.exe"; Tasks: desktopicon

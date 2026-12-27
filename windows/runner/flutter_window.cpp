@@ -14,8 +14,11 @@
 namespace {
 constexpr UINT kTrayMsg = WM_APP + 41;
 constexpr UINT kTrayId = 1;
+constexpr UINT_PTR kCaptureTimer = 7;
+constexpr UINT kCaptureMs = 1500;
 constexpr UINT kMenuOpen = 1001;
 constexpr UINT kMenuQuit = 1002;
+constexpr UINT kMenuAdd = 1003;
 constexpr wchar_t kRunKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 
 std::wstring Wide(const std::string& s) {
@@ -24,6 +27,15 @@ std::wstring Wide(const std::string& s) {
   std::wstring w(n, 0);
   MultiByteToWideChar(CP_UTF8, 0, s.c_str(), static_cast<int>(s.size()), w.data(), n);
   return w;
+}
+
+bool BoolArg(const flutter::EncodableValue* args, const char* key) {
+  const auto* map = std::get_if<flutter::EncodableMap>(args);
+  if (!map) return false;
+  const auto it = map->find(flutter::EncodableValue(key));
+  if (it == map->end()) return false;
+  const auto* on = std::get_if<bool>(&it->second);
+  return on && *on;
 }
 
 std::string StrArg(const flutter::EncodableValue* args, const char* key) {
@@ -96,6 +108,12 @@ bool FlutterWindow::OnCreate() {
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     this->Show();
+    if (!tray_added_ && !HiddenRun() && !IsWindowVisible(GetHandle())) {
+      ShowWindow(GetHandle(), SW_SHOWMINNOACTIVE);
+    }
+    if (!HiddenRun() && wcsstr(GetCommandLineW(), L"--capture") != nullptr) {
+      SetTimer(GetHandle(), kCaptureTimer, kCaptureMs, nullptr);
+    }
   });
   AddTrayIcon();
 
@@ -115,10 +133,10 @@ void FlutterWindow::HandleIsland(
       if (const auto* low = std::get_if<int32_t>(args)) id = *low;
       if (const auto* wide = std::get_if<int64_t>(args)) id = *wide;
       island_ = std::make_unique<IslandWindow>(
-          FlutterDesktopEngineForId(id), [this](const char* event, bool on) {
+          FlutterDesktopEngineForId(id), [this](const char* event, flutter::EncodableValue value) {
             if (island_channel_) {
               island_channel_->InvokeMethod(
-                  event, std::make_unique<flutter::EncodableValue>(on));
+                  event, std::make_unique<flutter::EncodableValue>(std::move(value)));
             }
           });
       if (!island_->Create()) {
@@ -222,12 +240,15 @@ void FlutterWindow::HandleWindow(
   } else if (method == "background") {
     const auto* on = std::get_if<bool>(call.arguments());
     keep_in_tray_ = on != nullptr && *on;
+  } else if (method == "look") {
+    SetLook(BoolArg(call.arguments(), "light"));
   } else if (method == "labels") {
     const auto set = [&call](std::wstring& to, const char* key) {
       const std::wstring text = Wide(StrArg(call.arguments(), key));
       if (!text.empty()) to = text;
     };
     set(label_open_, "open");
+    set(label_add_, "add");
     set(label_quit_, "quit");
     set(hint_title_, "hintTitle");
     set(hint_body_, "hintBody");
@@ -238,7 +259,19 @@ void FlutterWindow::HandleWindow(
     return;
   } else if (method == "notify") {
     if (GetForegroundWindow() != hwnd || !IsWindowVisible(hwnd) || IsIconic(hwnd)) {
+      notify_key_ = StrArg(call.arguments(), "key");
       Notify(Wide(StrArg(call.arguments(), "title")), Wide(StrArg(call.arguments(), "body")));
+    }
+  } else if (method == "unnotify") {
+    const auto* key = std::get_if<std::string>(call.arguments());
+    if (key != nullptr && *key == notify_key_ && tray_added_) {
+      notify_key_.clear();
+      NOTIFYICONDATAW nid{};
+      nid.cbSize = sizeof(nid);
+      nid.hWnd = hwnd;
+      nid.uID = kTrayId;
+      nid.uFlags = NIF_INFO;
+      Shell_NotifyIconW(NIM_MODIFY, &nid);
     }
   } else if (method == "quit") {
     quitting_ = true;
@@ -261,13 +294,22 @@ void FlutterWindow::BringToFront() {
   SetForegroundWindow(hwnd);
 }
 
+void FlutterWindow::OpenCapture() {
+  if (island_ && !island_->hidden()) {
+    if (island_channel_) island_channel_->InvokeMethod("capture", nullptr);
+    return;
+  }
+  BringToFront();
+  if (window_channel_) window_channel_->InvokeMethod("capture", nullptr);
+}
+
 void FlutterWindow::AddTrayIcon() {
   if (tray_added_ || HiddenRun() || !GetHandle()) return;
   NOTIFYICONDATAW nid{};
   nid.cbSize = sizeof(nid);
   nid.hWnd = GetHandle();
   nid.uID = kTrayId;
-  nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
+  nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP | NIF_SHOWTIP;
   nid.uCallbackMessage = kTrayMsg;
   nid.hIcon = static_cast<HICON>(LoadImageW(GetModuleHandle(nullptr), MAKEINTRESOURCEW(IDI_APP_ICON), IMAGE_ICON,
                                             GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), 0));
@@ -277,6 +319,7 @@ void FlutterWindow::AddTrayIcon() {
     nid.uVersion = NOTIFYICON_VERSION_4;
     Shell_NotifyIconW(NIM_SETVERSION, &nid);
   }
+  if (nid.hIcon) DestroyIcon(nid.hIcon);
 }
 
 void FlutterWindow::RemoveTrayIcon() {
@@ -303,12 +346,14 @@ void FlutterWindow::Notify(const std::wstring& title, const std::wstring& body) 
   wcsncpy_s(nid.szInfoTitle, title.empty() ? L"Tiqotiqo" : title.c_str(), _TRUNCATE);
   wcsncpy_s(nid.szInfo, body.empty() ? L" " : body.c_str(), _TRUNCATE);
   Shell_NotifyIconW(NIM_MODIFY, &nid);
+  if (nid.hBalloonIcon) DestroyIcon(nid.hBalloonIcon);
 }
 
 void FlutterWindow::ShowTrayMenu() {
   HWND hwnd = GetHandle();
   HMENU menu = CreatePopupMenu();
   AppendMenuW(menu, MF_STRING, kMenuOpen, label_open_.c_str());
+  AppendMenuW(menu, MF_STRING, kMenuAdd, label_add_.c_str());
   AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
   AppendMenuW(menu, MF_STRING, kMenuQuit, label_quit_.c_str());
   SetMenuDefaultItem(menu, kMenuOpen, FALSE);
@@ -319,6 +364,8 @@ void FlutterWindow::ShowTrayMenu() {
   DestroyMenu(menu);
   if (cmd == kMenuOpen) {
     BringToFront();
+  } else if (cmd == kMenuAdd) {
+    OpenCapture();
   } else if (cmd == kMenuQuit) {
     quitting_ = true;
     PostMessage(hwnd, WM_CLOSE, 0, 0);
@@ -350,6 +397,12 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     GetWindowRect(hwnd, &wr);
     if (IsZoomed(hwnd) || GET_Y_LPARAM(lparam) - wr.top > 3) return HTCAPTION;
   }
+  if (message == WM_DESTROY) RemoveTrayIcon();
+  if (message == WM_TIMER && wparam == kCaptureTimer) {
+    KillTimer(hwnd, kCaptureTimer);
+    OpenCapture();
+    return 0;
+  }
   if (flutter_controller_) {
     std::optional<LRESULT> result =
         flutter_controller_->HandleTopLevelWindowProc(hwnd, message, wparam,
@@ -370,11 +423,19 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
         if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Tiqo", L"TrayHint", RRF_RT_REG_DWORD, nullptr, &seen, &size) != ERROR_SUCCESS || !seen) {
           seen = 1;
           RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\Tiqo", L"TrayHint", REG_DWORD, &seen, sizeof(seen));
+          notify_key_.clear();
           Notify(hint_title_, hint_body_);
         }
         return 0;
       }
       break;
+    case WM_QUERYENDSESSION:
+      quitting_ = true;
+      return TRUE;
+    case WM_ENDSESSION:
+      quitting_ = false;
+      if (wparam) DestroyWindow(hwnd);
+      return 0;
     case kTrayMsg:
       switch (LOWORD(lparam)) {
         case WM_LBUTTONUP:
@@ -383,17 +444,28 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
         case NIN_BALLOONUSERCLICK:
           BringToFront();
           if (window_channel_ && LOWORD(lparam) == NIN_BALLOONUSERCLICK) {
-            window_channel_->InvokeMethod("notifyClick", nullptr);
+            window_channel_->InvokeMethod(
+                "notifyClick", std::make_unique<flutter::EncodableValue>(flutter::EncodableMap{
+                                   {flutter::EncodableValue("key"), flutter::EncodableValue(notify_key_)},
+                                   {flutter::EncodableValue("action"), flutter::EncodableValue("open")}}));
           }
           return 0;
         case WM_CONTEXTMENU:
-        case WM_RBUTTONUP:
           ShowTrayMenu();
           return 0;
       }
       return 0;
   }
   static const UINT taskbar_created = RegisterWindowMessageW(L"TaskbarCreated");
+  static const UINT show_message = RegisterWindowMessageW(kShowMessage);
+  if (message == show_message) {
+    if (wparam == 1) {
+      OpenCapture();
+    } else {
+      BringToFront();
+    }
+    return 0;
+  }
   if (message == taskbar_created) {
     tray_added_ = false;
     AddTrayIcon();

@@ -12,6 +12,8 @@
 #include "island_window.h"
 #include "win32_window.h"
 
+constexpr wchar_t kShowMessage[] = L"TiqotiqoShow";
+
 class FlutterWindow : public Win32Window {
  public:
   explicit FlutterWindow(const flutter::DartProject& project);
@@ -27,6 +29,7 @@ class FlutterWindow : public Win32Window {
   void HandleIsland(const flutter::MethodCall<flutter::EncodableValue>& call,
                     std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result);
   void BringToFront();
+  void OpenCapture();
   void HandleWindow(const flutter::MethodCall<flutter::EncodableValue>& call,
                     std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result);
   bool InDragZone(HWND hwnd, LPARAM screen_point) const;
@@ -38,7 +41,9 @@ class FlutterWindow : public Win32Window {
   bool tray_added_ = false;
   bool keep_in_tray_ = false;
   bool quitting_ = false;
+  std::string notify_key_;
   std::wstring label_open_ = L"Open Tiqotiqo";
+  std::wstring label_add_ = L"Quick add";
   std::wstring label_quit_ = L"Quit";
   std::wstring hint_title_ = L"Tiqotiqo is still in the tray";
   std::wstring hint_body_ = L"Reminders will keep coming. To quit, right-click the tray icon and choose Quit.";

@@ -1,9 +1,31 @@
 #include <flutter/dart_project.h>
 #include <flutter/flutter_view_controller.h>
 #include <windows.h>
+#include <ole2.h>
+
+#include <string>
 
 #include "flutter_window.h"
 #include "utils.h"
+
+namespace {
+bool HandToRunning(const wchar_t* command_line) {
+  static HANDLE mutex = CreateMutexW(nullptr, FALSE, L"Local\\TiqotiqoRunning");
+  if (mutex == nullptr || GetLastError() != ERROR_ALREADY_EXISTS) return false;
+  if (wcsstr(command_line, L"--background") != nullptr) return true;
+  HWND running = nullptr;
+  for (int i = 0; i < 50 && running == nullptr; i++) {
+    running = FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", L"Tiqotiqo");
+    if (running == nullptr) Sleep(100);
+  }
+  if (running == nullptr) return true;
+  DWORD process = 0;
+  GetWindowThreadProcessId(running, &process);
+  AllowSetForegroundWindow(process);
+  PostMessageW(running, RegisterWindowMessageW(kShowMessage), wcsstr(command_line, L"--capture") != nullptr ? 1 : 0, 0);
+  return true;
+}
+}  // namespace
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
@@ -11,7 +33,13 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     CreateAndAttachConsole();
   }
 
-  ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+  const std::wstring args = command_line;
+  if (GetEnvironmentVariableW(L"TIQO_HIDDEN", nullptr, 0) == 0 && args.find(L"--data=") == std::wstring::npos &&
+      HandToRunning(command_line)) {
+    return EXIT_SUCCESS;
+  }
+
+  ::OleInitialize(nullptr);
 
   flutter::DartProject project(L"data");
 
@@ -37,6 +65,6 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     ::DispatchMessage(&msg);
   }
 
-  ::CoUninitialize();
+  ::OleUninitialize();
   return EXIT_SUCCESS;
 }

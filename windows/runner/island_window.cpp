@@ -3,6 +3,11 @@
 #include <dwmapi.h>
 #include <shellapi.h>
 
+#include <string>
+#include <utility>
+
+#include "utils.h"
+
 namespace {
 constexpr wchar_t kClass[] = L"TIQO_ISLAND";
 constexpr UINT_PTR kWatchTimer = 1;
@@ -15,14 +20,135 @@ bool IsShell(HWND window) {
          wcscmp(name, L"Shell_TrayWnd") == 0 ||
          wcscmp(name, L"Shell_SecondaryTrayWnd") == 0;
 }
+
+flutter::EncodableValue Key(const char* name) {
+  return flutter::EncodableValue(std::string(name));
+}
 }
 
-IslandWindow::IslandWindow(FlutterDesktopEngineRef engine,
-                           std::function<void(const char*, bool)> notify)
+class IslandDropTarget : public IDropTarget {
+ public:
+  IslandDropTarget(HWND window, IslandWindow::Notify notify)
+      : window_(window), notify_(std::move(notify)) {}
+  virtual ~IslandDropTarget() = default;
+
+  HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id, void** out) override {
+    if (out == nullptr) return E_POINTER;
+    if (IsEqualIID(id, IID_IUnknown) || IsEqualIID(id, IID_IDropTarget)) {
+      *out = static_cast<IDropTarget*>(this);
+      AddRef();
+      return S_OK;
+    }
+    *out = nullptr;
+    return E_NOINTERFACE;
+  }
+  ULONG STDMETHODCALLTYPE AddRef() override {
+    return static_cast<ULONG>(InterlockedIncrement(&refs_));
+  }
+  ULONG STDMETHODCALLTYPE Release() override {
+    const LONG left = InterlockedDecrement(&refs_);
+    if (left == 0) delete this;
+    return static_cast<ULONG>(left);
+  }
+
+  HRESULT STDMETHODCALLTYPE DragEnter(IDataObject* data, DWORD, POINTL at,
+                                      DWORD* effect) override {
+    takes_ = Has(data, CF_HDROP) || Has(data, CF_UNICODETEXT);
+    return DragOver(0, at, effect);
+  }
+  HRESULT STDMETHODCALLTYPE DragOver(DWORD, POINTL at,
+                                     DWORD* effect) override {
+    *effect = takes_ ? DROPEFFECT_COPY : DROPEFFECT_NONE;
+    if (takes_) {
+      const auto [x, y] = Local(at);
+      notify_("drag", flutter::EncodableValue(flutter::EncodableList{
+                          flutter::EncodableValue(x), flutter::EncodableValue(y)}));
+    }
+    return S_OK;
+  }
+  HRESULT STDMETHODCALLTYPE DragLeave() override {
+    if (takes_) notify_("drag", flutter::EncodableValue());
+    takes_ = false;
+    return S_OK;
+  }
+  HRESULT STDMETHODCALLTYPE Drop(IDataObject* data, DWORD, POINTL at,
+                                 DWORD* effect) override {
+    *effect = takes_ ? DROPEFFECT_COPY : DROPEFFECT_NONE;
+    if (!takes_) return S_OK;
+    takes_ = false;
+    const auto [x, y] = Local(at);
+    flutter::EncodableList files = Files(data);
+    flutter::EncodableMap out;
+    if (files.empty()) out[Key("text")] = flutter::EncodableValue(Text(data));
+    out[Key("files")] = flutter::EncodableValue(std::move(files));
+    out[Key("x")] = flutter::EncodableValue(x);
+    out[Key("y")] = flutter::EncodableValue(y);
+    notify_("drop", flutter::EncodableValue(std::move(out)));
+    return S_OK;
+  }
+
+ private:
+  static FORMATETC Format(CLIPFORMAT kind) {
+    return {kind, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
+  }
+  static bool Has(IDataObject* data, CLIPFORMAT kind) {
+    FORMATETC format = Format(kind);
+    return data != nullptr && data->QueryGetData(&format) == S_OK;
+  }
+  std::pair<double, double> Local(POINTL at) const {
+    POINT point = {at.x, at.y};
+    ScreenToClient(window_, &point);
+    const double scale = FlutterDesktopGetDpiForHWND(window_) / 96.0;
+    return {point.x / scale, point.y / scale};
+  }
+  static flutter::EncodableList Files(IDataObject* data) {
+    flutter::EncodableList out;
+    FORMATETC format = Format(CF_HDROP);
+    STGMEDIUM medium = {};
+    if (FAILED(data->GetData(&format, &medium))) return out;
+    HDROP drop = static_cast<HDROP>(GlobalLock(medium.hGlobal));
+    if (drop != nullptr) {
+      const UINT count = DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0);
+      for (UINT i = 0; i < count; i++) {
+        std::wstring path(DragQueryFileW(drop, i, nullptr, 0) + 1, L'\0');
+        DragQueryFileW(drop, i, path.data(), static_cast<UINT>(path.size()));
+        out.push_back(flutter::EncodableValue(Utf8FromUtf16(path.c_str())));
+      }
+      GlobalUnlock(medium.hGlobal);
+    }
+    ReleaseStgMedium(&medium);
+    return out;
+  }
+  static std::string Text(IDataObject* data) {
+    std::string out;
+    FORMATETC format = Format(CF_UNICODETEXT);
+    STGMEDIUM medium = {};
+    if (FAILED(data->GetData(&format, &medium))) return out;
+    const auto* text = static_cast<const wchar_t*>(GlobalLock(medium.hGlobal));
+    if (text != nullptr) {
+      out = Utf8FromUtf16(text);
+      GlobalUnlock(medium.hGlobal);
+    }
+    ReleaseStgMedium(&medium);
+    return out;
+  }
+
+  LONG refs_ = 1;
+  bool takes_ = false;
+  HWND window_;
+  IslandWindow::Notify notify_;
+};
+
+IslandWindow::IslandWindow(FlutterDesktopEngineRef engine, Notify notify)
     : engine_(engine), notify_(std::move(notify)) {}
 
 IslandWindow::~IslandWindow() {
   if (window_) KillTimer(window_, kWatchTimer);
+  if (drop_) {
+    if (content_) RevokeDragDrop(content_);
+    drop_->Release();
+    drop_ = nullptr;
+  }
   content_ = nullptr;
   if (controller_) {
     FlutterDesktopViewControllerRef controller = controller_;
@@ -81,6 +207,12 @@ bool IslandWindow::Create() {
   SetParent(content_, window_);
   MoveWindow(content_, 0, 0, frame.right - frame.left,
              frame.bottom - frame.top, TRUE);
+
+  drop_ = new IslandDropTarget(window_, notify_);
+  if (FAILED(RegisterDragDrop(content_, drop_))) {
+    drop_->Release();
+    drop_ = nullptr;
+  }
 
   ShowWindow(window_, SW_SHOWNOACTIVATE);
   SetTimer(window_, kWatchTimer, kWatchMs, nullptr);
@@ -171,7 +303,7 @@ void IslandWindow::Watch() {
   if (blocked != hidden_) {
     hidden_ = blocked;
     ShowWindow(window_, blocked ? SW_HIDE : SW_SHOWNOACTIVATE);
-    if (notify_) notify_("hidden", blocked);
+    if (notify_) notify_("hidden", flutter::EncodableValue(blocked));
   }
   if (!hidden_) {
     SetWindowPos(window_, HWND_TOPMOST, 0, 0, 0, 0,
@@ -211,7 +343,7 @@ LRESULT IslandWindow::Handle(HWND hwnd, UINT message, WPARAM wparam,
       if (LOWORD(wparam) == WA_INACTIVE && typing_) {
         typing_ = false;
         previous_ = nullptr;
-        if (notify_) notify_("typing", false);
+        if (notify_) notify_("typing", flutter::EncodableValue(false));
       }
       break;
     case WM_CLOSE:
