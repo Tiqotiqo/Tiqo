@@ -202,7 +202,7 @@ void main() {
       final pitch = r.width / (7 * strip.weeks);
       expect(r.left + (pitch - strip.disc) / 2, closeTo(box.left, .6));
       expect(r.right - (pitch - strip.disc) / 2, closeTo(box.right, .6));
-      expect(t.getRect(find.byType(DaySentence)).left, closeTo(box.left, .6));
+      expect(t.getRect(find.byType(DaySentence).last).left, closeTo(box.left, .6));
       expect(t.takeException(), null);
       debugDefaultTargetPlatformOverride = null;
     });

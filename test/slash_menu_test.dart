@@ -65,7 +65,7 @@ void main() {
     expect(slashMatches('libro').first.stage, 'book');
     final g = slashStaged('leo /libro mareas')!;
     expect((g.at, g.stage, g.skip, g.query), (4, 'book', 6, 'mareas'));
-    expect(slashStaged('/hábito agua')!.stage, 'habit');
+    expect(slashStaged('/examen agua')!.stage, 'exam');
     expect(slashStaged('/canvas ideas')!.stage, 'board');
     expect(slashStaged('/timer 25')!.stage, 'timer');
     expect(slashStaged('ve a /home luego'), isNull);
@@ -89,7 +89,7 @@ void main() {
       expect(dashQuery.hasMatch(s), isFalse, reason: s);
     }
     expect(dashMatches('hora').first.en, 'Time now');
-    expect(dashMatches('hab').first.stage, 'habit');
+    expect(dashMatches('exa').first.stage, 'exam');
     expect(dashMatches('comprar'), isEmpty);
   });
 

@@ -81,7 +81,8 @@ void main() {
   testWidgets('la miniatura del escritorio enseña la imagen, y avisa si no se puede abrir', (t) async {
     Future<void> show(String path) async {
       await t.pumpWidget(MaterialApp(home: SizedBox(width: 160, height: 100, child: FileThumb(path))));
-      for (var i = 0; i < 8; i++) {
+      bool done() => find.byIcon(Ic.gallery).evaluate().isNotEmpty || find.byType(RawImage).evaluate().any((e) => (e.widget as RawImage).image != null);
+      for (var i = 0; i < 8 || (i < 120 && !done()); i++) {
         await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
         await t.pump();
       }

@@ -336,7 +336,7 @@ void main() {
       final order = [for (final id in ['e', 'd', 'c', 'b', 'a']) s.tasks[id]!.title].where((x) => inList(x).evaluate().isNotEmpty).toList();
       expect(order.length, greaterThanOrEqualTo(3));
       for (final title in order) {
-        if (!wide) {
+        if (dest != Dest.home) {
           await Scrollable.ensureVisible(t.element(inList(title).first), alignment: .5);
           await t.pump(const Duration(seconds: 1));
         }

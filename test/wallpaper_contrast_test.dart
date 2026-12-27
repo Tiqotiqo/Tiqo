@@ -77,6 +77,15 @@ void main() {
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('tiqo/window'), (c) async => true);
     WindowGlass.supported.value = true;
     addTearDown(() => C.light = false);
+    for (final light in [false, true]) {
+      C.light = light;
+      await WindowGlass.set(GlassMode.soft);
+      final (frame, card) = (1 - WindowGlass.frame, 1 - WindowGlass.card);
+      await WindowGlass.set(GlassMode.clear);
+      expect(1 - WindowGlass.frame, greaterThan(frame * 2), reason: 'claro=$light $frame');
+      expect(1 - WindowGlass.card, greaterThan(card * 2), reason: 'claro=$light $card');
+      expect(card, greaterThan(.05));
+    }
     for (final mode in [GlassMode.soft, GlassMode.clear]) {
       await WindowGlass.set(mode);
       for (final light in [false, true]) {

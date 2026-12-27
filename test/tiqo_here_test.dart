@@ -153,7 +153,7 @@ void main() {
     fill();
     final sets = <String>{};
     for (final d in Dest.values) {
-      if (d == Dest.habits || d == Dest.ai) continue;
+      if (d == Dest.ai) continue;
       final list = ideasHere(talk, dest: d);
       expect(list.length, inInclusiveRange(3, 4), reason: d.name);
       expect(list.where((i) => i.ai).length, lessThan(2), reason: d.name);

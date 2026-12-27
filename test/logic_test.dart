@@ -12,7 +12,6 @@ import 'package:tiqo/logic/assistant.dart';
 import 'package:tiqo/logic/csv.dart';
 import 'package:tiqo/logic/ics.dart';
 import 'package:tiqo/logic/nlp.dart';
-import 'package:tiqo/logic/stats.dart';
 import 'package:tiqo/logic/recurrence.dart';
 import 'package:tiqo/logic/reminders.dart';
 import 'package:tiqo/ui/calendar/calendar_view.dart' show layoutLanes;
@@ -62,46 +61,6 @@ void main() {
       expect(dateOnly(t.due!), DateTime(2027, 5, 4));
     });
 
-    test('hábito de dejar: días limpios, recaídas y racha', () {
-      final today = dateOnly(DateTime.now());
-      final h = Habit(id: newId(), name: 'Sin azúcar', quit: true, createdAt: addDays(today, -10));
-      expect(h.doneOn(today), true);
-      h.log[dayKey(addDays(today, -3))] = 1;
-      expect(h.doneOn(addDays(today, -3)), false);
-      expect(h.currentStreak(today), 3);
-      expect(h.doneOn(addDays(today, 1)), false);
-    });
-
-    test('saltar y pausar no rompen la racha', () {
-      final today = dateOnly(DateTime.now());
-      final h = Habit(id: newId(), name: 'Leer', createdAt: addDays(today, -20));
-      for (var i = 0; i < 6; i++) {
-        if (i != 2 && i != 4) h.log[dayKey(addDays(today, -i))] = 1;
-      }
-      expect(h.currentStreak(today), 2);
-      h.skips.add(dayKey(addDays(today, -2)));
-      h.pauses.add([dayKey(addDays(today, -4)), dayKey(addDays(today, -4))]);
-      expect(h.currentStreak(today), 4);
-      expect(Habit.fromJson(h.toJson()).pauses.length, 1);
-    });
-
-    test('cambiar el objetivo no reescribe el pasado', () {
-      final today = dateOnly(DateTime.now());
-      final h = Habit(id: newId(), name: 'Agua', goal: 4, createdAt: addDays(today, -5));
-      h.log[dayKey(addDays(today, -1))] = 4;
-      h.setGoal(8, today);
-      expect(h.doneOn(addDays(today, -1)), true);
-      h.log[dayKey(today)] = 4;
-      expect(h.doneOn(today), false);
-      expect(Habit.fromJson(h.toJson()).goalOn(addDays(today, -1)), 4);
-    });
-
-    test('«veces por semana» no rompe la racha a mitad de semana', () {
-      final today = dateOnly(DateTime.now());
-      final h = Habit(id: newId(), name: 'Correr', timesPerWeek: 2, createdAt: addDays(today, -30));
-      h.log[dayKey(today)] = 1;
-      expect(h.currentStreak(today), greaterThanOrEqualTo(1));
-    });
   });
 
   group('repeticiones mensuales', () {
@@ -242,33 +201,7 @@ void main() {
     });
   });
 
-  group('hábitos y focus', () {
-    test('veces por semana: deja de pedirse al cumplir', () {
-      final h = Habit(id: newId(), name: 'Correr', createdAt: DateTime(2026, 1, 1), timesPerWeek: 2);
-      s.saveHabit(h);
-      final mon = DateTime(2026, 11, 16);
-      s.habitTap(h, mon);
-      s.habitTap(h, mon.add(const Duration(days: 1)));
-      expect(h.scheduledOn(mon.add(const Duration(days: 3))), isFalse);
-      expect(h.scheduledOn(mon.add(const Duration(days: 7))), isTrue);
-    });
-
-    test('cada X días', () {
-      final h = Habit(id: newId(), name: 'Regar', createdAt: DateTime(2026, 11, 1), everyDays: 3);
-      expect(h.scheduledOn(DateTime(2026, 11, 4)), isTrue);
-      expect(h.scheduledOn(DateTime(2026, 11, 5)), isFalse);
-    });
-
-    test('completar una tarea enlazada suma al hábito', () {
-      final h = Habit(id: newId(), name: 'Leer', createdAt: DateTime(2026, 1, 1));
-      s.saveHabit(h);
-      final t = s.addTask(_task('Leer 20 páginas')..habitId = h.id);
-      s.complete(t);
-      expect(h.doneOn(DateTime.now()), isTrue);
-      s.toggle(t);
-      expect(h.doneOn(DateTime.now()), isFalse);
-    });
-
+  group('focus', () {
     test('borrar sesión descuenta los minutos de la tarea', () {
       final t = s.addTask(_task('Estudiar'));
       final f = FocusSession(id: newId(), start: DateTime.now(), minutes: 25, taskId: t.id);
@@ -333,93 +266,6 @@ void main() {
   });
 
   group('auditoría v1', () {
-    test('dejar: una recaída hoy pone la racha a cero', () {
-      final today = dateOnly(DateTime.now());
-      final h = Habit(id: newId(), name: 'Sin tabaco', quit: true, createdAt: addDays(today, -10));
-      expect(h.currentStreak(today), 11);
-      h.log[dayKey(today)] = 1;
-      expect(h.currentStreak(today), 0);
-    });
-
-    test('dejar: una recaída en un día no programado también corta la mejor racha', () {
-      final today = dateOnly(DateTime.now());
-      final h = Habit(id: newId(), name: 'Sin redes', quit: true, createdAt: addDays(today, -9), weekdays: [today.weekday]);
-      h.log[dayKey(addDays(today, -4))] = 1;
-      expect(h.bestStreak(), 5);
-    });
-
-    test('veces por semana: una semana en pausa no rompe la racha', () {
-      final mon = DateTime(2026, 11, 2);
-      final h = Habit(id: newId(), name: 'Nadar', createdAt: DateTime(2026, 10, 1), timesPerWeek: 2);
-      h.log[dayKey(DateTime(2026, 10, 27))] = 1;
-      h.log[dayKey(DateTime(2026, 10, 29))] = 1;
-      h.pauses.add([dayKey(mon), dayKey(addDays(mon, 6))]);
-      h.log[dayKey(DateTime(2026, 11, 10))] = 1;
-      expect(h.currentStreak(DateTime(2026, 11, 11)), 3);
-    });
-
-    test('porcentaje: hoy sin hacer todavía no baja la media', () {
-      final today = dateOnly(DateTime.now());
-      final h = Habit(id: newId(), name: 'Agua', createdAt: addDays(today, -3));
-      for (var i = 1; i <= 3; i++) {
-        h.log[dayKey(addDays(today, -i))] = 1;
-      }
-      expect(h.rate(today), 1.0);
-      h.log[dayKey(today)] = 1;
-      expect(h.rate(today), 1.0);
-    });
-
-    test('porcentaje: cuenta desde el inicio aunque sea anterior a la creación', () {
-      final today = dateOnly(DateTime.now());
-      final h = Habit(id: newId(), name: 'Meditar', createdAt: today, start: addDays(today, -4));
-      h.log[dayKey(addDays(today, -4))] = 1;
-      h.log[dayKey(addDays(today, -3))] = 1;
-      expect(h.rate(today), 0.5);
-    });
-
-    test('estadísticas: hoy pendiente no baja «Hábitos cumplidos» y las recaídas no dan puntos', () {
-      for (final h in s.habits.values.toList()) {
-        s.deleteHabit(h);
-      }
-      final today = dateOnly(DateTime.now());
-      final h = Habit(id: newId(), name: 'Andar', createdAt: addDays(today, -2));
-      h.log[dayKey(addDays(today, -1))] = 1;
-      h.log[dayKey(addDays(today, -2))] = 1;
-      s.saveHabit(h);
-      expect(Stats(s, 7).habitRate, 1.0);
-      final before = Stats(s, 7).score;
-      final q = Habit(id: newId(), name: 'Sin azúcar', quit: true, createdAt: addDays(today, -2), log: {dayKey(today): 3});
-      s.saveHabit(q);
-      expect(Stats(s, 7).score, before);
-      s.deleteHabit(h);
-      s.deleteHabit(q);
-    });
-
-    test('editar una sesión de Focus mueve lo que sumó al hábito', () {
-      final h = Habit(id: newId(), name: 'Estudiar', goal: 60, unit: 'min', createdAt: DateTime(2026, 1, 1));
-      s.saveHabit(h);
-      final day = DateTime(2026, 11, 20, 10);
-      final f = FocusSession(id: newId(), start: day, minutes: 25, habitId: h.id);
-      s.addSession(f);
-      expect(h.countOn(day), 25);
-      s.updateSession(f, minutes: 40);
-      expect(h.countOn(day), 40);
-      s.updateSession(f, start: DateTime(2026, 11, 21, 10));
-      expect(h.countOn(day), 0);
-      expect(h.countOn(DateTime(2026, 11, 21)), 40);
-      s.deleteSession(f);
-      expect(h.countOn(DateTime(2026, 11, 21)), 0);
-    });
-
-    test('Focus y tareas no apuntan recaídas en un hábito de dejar', () {
-      final h = Habit(id: newId(), name: 'Sin móvil', quit: true, createdAt: DateTime(2026, 1, 1));
-      s.saveHabit(h);
-      s.addSession(FocusSession(id: newId(), start: DateTime.now(), minutes: 25, habitId: h.id));
-      final t = s.addTask(_task('Desconectar')..habitId = h.id);
-      s.complete(t);
-      expect(h.countOn(DateTime.now()), 0);
-    });
-
     test('saltar una repetición mueve también el inicio', () {
       final t = _task('Viaje', due: DateTime(2027, 6, 10), r: const Recurrence(freq: RepeatFreq.weekly))..start = DateTime(2027, 6, 8);
       s.addTask(t);
@@ -591,7 +437,7 @@ void main() {
 
     test('sesión: pestañas y sección se guardan y se recuperan', () {
       final nav = Nav.instance;
-      nav.go(Dest.habits);
+      nav.go(Dest.focus);
       nav.newTab(Dest.calendar);
       final snap = nav.snapshot();
       nav.go(Dest.stats);

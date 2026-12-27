@@ -42,7 +42,8 @@ void main() {
       await w.setKind('art:trouville');
       expect(toLch(s.accent).h, inInclusiveRange(165, 205));
       await w.setKind('launch');
-      expect(s.accent, isNot(own));
+      expect(w.kind, 'solid');
+      expect(s.accent, own);
       await w.setCustom(await _photo(_grey, const Color(0xFF404040)));
       expect(s.accent, own);
       await w.setKind('art:pond');

@@ -86,7 +86,6 @@ Set<String> _content() {
   return {
     for (final t in s.tasks.values) t.title.trim(),
     for (final l in s.lists.values) l.name.trim(),
-    for (final h in s.habits.values) h.name.trim(),
     for (final c in s.countdowns.values) c.title.trim(),
     for (final e in s.events.values) e.title.trim(),
     for (final n in v.notes.values) n.title.trim(),

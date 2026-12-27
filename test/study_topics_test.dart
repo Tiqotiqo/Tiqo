@@ -236,8 +236,8 @@ void main() {
     final wed = DateTime(2026, 12, 23, 10);
     final s = Subject(id: 'x', name: 'X')..log.addAll({'2026-12-20': 40, '2026-12-21': 30, '2026-12-23': 15});
     expect(studiedThisWeek(s, wed), 45);
-    Habit.weekStart = 7;
-    addTearDown(() => Habit.weekStart = 1);
+    firstWeekday = 7;
+    addTearDown(() => firstWeekday = 1);
     expect(studiedThisWeek(s, wed), 85);
   });
 

@@ -129,7 +129,7 @@ void main() {
     Nav.instance.go(Dest.today);
     await _wait(t);
     final before = _state!.sessions.length;
-    await t.tap(find.descendant(of: _pill, matching: find.byTooltip('Terminar')));
+    await t.tap(find.descendant(of: _pill, matching: find.text('Terminar')));
     await _wait(t, 5);
     expect(_state!.sessions.length, before + 1);
     expect(find.textContaining('Guardado: 10 min'), findsOneWidget);

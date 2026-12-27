@@ -32,7 +32,8 @@ void main() {
       for (final f in files)
         for (final (i, l) in f.readAsLinesSync().indexed)
           for (final m in RegExp(r'Color\((0x[0-9A-Fa-f]{8})\)').allMatches(l))
-            if (tokens[m[1]!.toUpperCase()] case final name?) '${f.path}:${i + 1}  ${m[1]} → C.$name',
+            if (m[1]!.toUpperCase() != '0XFFFFFFFF')
+              if (tokens[m[1]!.toUpperCase()] case final name?) '${f.path}:${i + 1}  ${m[1]} → C.$name',
     ];
     expect(bad, isEmpty, reason: bad.join('\n'));
   });

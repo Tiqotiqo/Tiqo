@@ -116,12 +116,12 @@ void main() {
 
   testWidgets('en Secciones el gris llena la tarjeta entera y llega enseguida', (t) async {
     await boot(t, sec: 'secciones');
-    final a = t.getRect(cardOf('Calendario')), b = t.getRect(cardOf('Hábitos'));
+    final a = t.getRect(cardOf('Calendario')), b = t.getRect(cardOf('Focus'));
     expect((a.top, a.height), (b.top, b.height));
     expect(b.left - a.right, Sp.sm);
 
-    Color fill() => ((t.widget<AnimatedContainer>(find.descendant(of: cardOf('Hábitos'), matching: find.byType(AnimatedContainer)).first).decoration! as ShapeDecoration).color)!;
-    Color shown() => (t.widget<DecoratedBox>(find.descendant(of: cardOf('Hábitos'), matching: find.byType(DecoratedBox)).first).decoration as ShapeDecoration).color!;
+    Color fill() => ((t.widget<AnimatedContainer>(find.descendant(of: cardOf('Focus'), matching: find.byType(AnimatedContainer)).first).decoration! as ShapeDecoration).color)!;
+    Color shown() => (t.widget<DecoratedBox>(find.descendant(of: cardOf('Focus'), matching: find.byType(DecoratedBox)).first).decoration as ShapeDecoration).color!;
     final rest = shown();
     final g = await t.createGesture(kind: PointerDeviceKind.mouse);
     await g.addPointer(location: Offset.zero);
@@ -138,7 +138,7 @@ void main() {
       last = shown().a;
     }
     expect(shown(), hot);
-    expect(t.getRect(cardOf('Hábitos')), b);
+    expect(t.getRect(cardOf('Focus')), b);
     await close(t);
   });
 
@@ -178,7 +178,12 @@ void main() {
     for (final (name, icon) in [('Página web', Ic.globe), ('Código en GitHub', Ic.code), ('Escríbeme', Ic.mail)]) {
       expect(find.descendant(of: cardOf(name), matching: find.byIcon(icon)), findsOneWidget, reason: name);
     }
-    expect(find.text('Los cuadros'), findsOneWidget);
+    await t.ensureVisible(find.text('Cuadros usados'));
+    await t.pump();
+    expect(find.text(focusPaintings.first.title), findsNothing);
+    await t.tap(find.text('Cuadros usados'));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
     for (final p in focusPaintings) {
       expect(find.text(p.title), findsOneWidget);
       expect(find.text('${p.author}, ${p.year}'), findsOneWidget);

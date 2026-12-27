@@ -15,7 +15,6 @@ import 'package:tiqo/data/vault.dart';
 import 'package:tiqo/main.dart';
 import 'package:tiqo/ui/ascii/ascii_field.dart';
 import 'package:tiqo/ui/focus/focus_view.dart';
-import 'package:tiqo/ui/habits/habits_view.dart';
 import 'package:tiqo/ui/notes/notes_view.dart';
 import 'package:tiqo/ui/settings/settings_view.dart';
 import 'package:tiqo/ui/tasks/quick_add.dart';
@@ -105,14 +104,6 @@ void main() {
         await check('settings $sec at $size');
       }
       SettingsView.debugSec = null;
-      for (final h in s.habits.values) {
-        HabitNav.open.value = h.id;
-        Nav.instance.go(Dest.habits);
-        await check('habit ${h.name} at $size');
-        Nav.instance.go(Dest.today);
-        await check('leave habit');
-      }
-      HabitNav.open.value = null;
       final note = Vault.instance.notes.values.first;
       NoteNav.instance.open = note.id;
       Nav.instance.go(Dest.notes);

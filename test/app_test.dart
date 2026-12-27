@@ -24,7 +24,6 @@ import 'package:tiqo/ui/canvas/draw_board.dart';
 import 'package:tiqo/ui/board/board_view.dart';
 import 'package:tiqo/ui/ascii/ascii_field.dart';
 import 'package:tiqo/ui/timeline/timeline_view.dart';
-import 'package:tiqo/ui/habits/habits_view.dart';
 import 'package:tiqo/ui/settings/settings_view.dart';
 import 'package:tiqo/ui/tasks/task_detail.dart';
 
@@ -512,22 +511,6 @@ void main() {
         await settle('ajustes $sec a $size');
       }
       SettingsView.debugSec = null;
-      for (final h in s.habits.values) {
-        HabitNav.open.value = h.id;
-        Nav.instance.go(Dest.habits);
-        await settle('hábito ${h.name} a $size');
-        Nav.instance.go(Dest.today);
-        await settle('salir del hábito');
-      }
-      HabitNav.open.value = null;
-      HabitNav.debugNew = true;
-      Nav.instance.go(Dest.habits);
-      await settle('nuevo hábito a $size');
-      expect(find.text('Crear hábito'), findsOneWidget);
-      await tester.tap(find.text('Cancelar').last);
-      await settle('cerrar nuevo hábito');
-      Nav.instance.go(Dest.today);
-      await settle('salir de hábitos');
       final project = s.lists.values.firstWhere((l) => l.name == 'Lanzamiento de la app');
       for (final v in ['list', 'kanban', 'timeline']) {
         s.updateList(project, (l) => l.view = v);
@@ -545,7 +528,7 @@ void main() {
       expect(find.byType(TaskDetailPage), findsNothing);
       await tester.tap(find.byType(MenuDots).first);
       await settle('menú a $size');
-      for (final label in ['Hoy', 'Bandeja', 'Calendario', 'Hábitos', 'Notas', 'Listas', 'Más', 'Matriz', 'Estudios']) {
+      for (final label in ['Hoy', 'Bandeja', 'Calendario', 'Notas', 'Listas', 'Más', 'Matriz', 'Estudios']) {
         final f = find.descendant(of: find.byType(MobileMenu), matching: find.text(label));
         await tester.scrollUntilVisible(f, 200, scrollable: find.descendant(of: find.byType(MobileMenu), matching: find.byType(Scrollable)).first);
         expect(f, findsOneWidget, reason: label);
@@ -603,17 +586,17 @@ void main() {
       if (ex != null) bad.add('focus $face: $ex');
     }
     s.setSetting('focusBgScene', '');
-    setDestOn(Dest.habits, false);
-    Nav.instance.go(Dest.habits);
+    setDestOn(Dest.matrix, false);
+    Nav.instance.go(Dest.matrix);
     await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
     expect(Nav.instance.dest, Dest.today);
     for (final d in Dest.values) {
       Nav.instance.go(d);
       await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
       final ex = tester.takeException();
-      if (ex != null) bad.add('sin hábitos $d: $ex');
+      if (ex != null) bad.add('sin matriz $d: $ex');
     }
-    setDestOn(Dest.habits, true);
+    setDestOn(Dest.matrix, true);
     expect(bad, isEmpty, reason: bad.join('\n'));
     tester.view.physicalSize = const Size(1400, 900);
     Nav.instance.go(Dest.today);

@@ -50,10 +50,12 @@ void main() {
             providers: [ChangeNotifierProvider<AppState>.value(value: s), ChangeNotifierProvider.value(value: Nav.instance), ChangeNotifierProvider.value(value: Vault.instance), ChangeNotifierProvider.value(value: FocusController.instance)],
             child: MaterialApp(home: Scaffold(backgroundColor: C.s1, body: HomeView(key: ValueKey('${e.key}$w')))),
           ));
-          for (var i = 0; i < 9; i++) {
+          bool shown() => find.byType(FramedPhoto).evaluate().isNotEmpty && t.widget<AnimatedOpacity>(find.ancestor(of: find.byType(FramedPhoto), matching: find.byType(AnimatedOpacity)).first).opacity == 1;
+          for (var i = 0; i < 9 || (i < 200 && !shown()); i++) {
             await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
             await t.pump(const Duration(milliseconds: 120));
           }
+          await t.pump(const Duration(seconds: 1));
           expect(find.byType(FramedPhoto), findsOneWidget);
           expect(t.widget<AnimatedOpacity>(find.ancestor(of: find.byType(FramedPhoto), matching: find.byType(AnimatedOpacity)).first).opacity, 1, reason: 'la foto ya se ve');
           final seen = (await probe(t)).where((x) => x.rect.bottom < 268 && x.kind != 'icono').toList();

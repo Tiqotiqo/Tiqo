@@ -43,11 +43,11 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  testWidgets('la barra trae lo esencial: Hoy, Calendario, Hábitos y Notas', (t) async {
+  testWidgets('la barra trae lo esencial: Hoy, Calendario, Focus y Notas', (t) async {
     s.setSetting('mobileTabs4', null);
     await boot(t);
-    expect(dockTabs(s), [Dest.today, Dest.calendar, Dest.habits, Dest.notes]);
-    for (final d in [Dest.today, Dest.calendar, Dest.habits, Dest.notes]) {
+    expect(dockTabs(s), [Dest.today, Dest.calendar, Dest.focus, Dest.notes]);
+    for (final d in [Dest.today, Dest.calendar, Dest.focus, Dest.notes]) {
       expect(find.byIcon(destLine(d)), findsOneWidget, reason: d.name);
     }
     expect(find.text('Más'), findsNothing);
@@ -66,11 +66,11 @@ void main() {
     await t.pump(const Duration(milliseconds: 300));
     await g.moveTo(t.getCenter(find.byIcon(destLine(Dest.calendar))));
     await t.pump(const Duration(milliseconds: 50));
-    await g.moveTo(t.getCenter(find.byIcon(destLine(Dest.habits))));
+    await g.moveTo(t.getCenter(find.byIcon(destLine(Dest.focus))));
     await t.pump(const Duration(milliseconds: 50));
     await g.up();
     await t.pumpAndSettle();
-    expect(Nav.instance.dest, Dest.habits);
+    expect(Nav.instance.dest, Dest.focus);
   });
 
   testWidgets('cada icono de la barra lleva su nombre debajo, entero, también en un móvil estrecho', (t) async {
@@ -78,7 +78,7 @@ void main() {
     await boot(t);
     t.view.physicalSize = const Size(340, 740);
     await t.pumpAndSettle();
-    for (final l in ['Hoy', 'Calendario', 'Hábitos', 'Notas']) {
+    for (final l in ['Hoy', 'Calendario', 'Focus', 'Notas']) {
       final p = t.renderObject<RenderParagraph>(find.text(l));
       expect(p.didExceedMaxLines, isFalse, reason: l);
       expect(p.getMaxIntrinsicWidth(double.infinity), lessThanOrEqualTo(p.size.width + .5), reason: l);
@@ -100,13 +100,13 @@ void main() {
   testWidgets('mantener pulsada una sección del menú la pone en la barra', (t) async {
     s.setSetting('mobileTabs4', null);
     await boot(t, child: MobileMenu(onClose: () {}));
-    await t.scrollUntilVisible(find.text('Focus'), 200, scrollable: find.byType(Scrollable).first);
-    await t.longPress(find.text('Focus'));
+    await t.scrollUntilVisible(find.text('Estudios'), 200, scrollable: find.byType(Scrollable).first);
+    await t.longPress(find.text('Estudios'));
     await t.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 6));
     expect(find.text('Toca la sección que quieres cambiar.'), findsOneWidget);
     await t.tap(find.descendant(of: find.byType(MPress), matching: find.text(destShort(dockTabs(s)[3]))).last);
     await t.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 6));
-    expect(dockTabs(s).contains(Dest.focus), isTrue);
+    expect(dockTabs(s).contains(Dest.study), isTrue);
     expect(dockTabs(s).length, 4);
     s.setSetting('mobileTabs4', null);
   });
