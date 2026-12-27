@@ -33,14 +33,6 @@ class _WeekReviewState extends State<_WeekReview> {
     for (var d = from; !d.isAfter(today); d = addDays(d, 1)) {
       focus += s.focusMinutesOn(d);
     }
-    var hDue = 0, hDone = 0;
-    for (final h in s.habits.values.where((h) => !h.archived)) {
-      for (var d = from; !d.isAfter(today); d = addDays(d, 1)) {
-        if (!h.scheduledOn(d)) continue;
-        hDue++;
-        if (h.doneOn(d)) hDone++;
-      }
-    }
     final behind = s.tasks.values.where((t) => t.isOpen && !t.isNote && !t.template && !t.inTrash && t.due != null && dateOnly(t.due!).isBefore(today)).toList()
       ..sort(s.compareFor(SortBy.date));
     final next = [for (var i = 0; i < 7; i++) addDays(nextStart, i)];
@@ -60,12 +52,8 @@ class _WeekReviewState extends State<_WeekReview> {
           SentenceText([
             grey(tr('This week you finished ', 'Esta semana has hecho ')),
             fact(Ic.circleCheck, '$done ${done == 1 ? tr('task', 'tarea') : tr('tasks', 'tareas')}', 0),
-            grey(hDue == 0 ? tr(' and focused for ', ' y te has concentrado ') : tr(', focused for ', ', te has concentrado ')),
+            grey(tr(' and focused for ', ' y te has concentrado ')),
             fact(Ic.timer, hours, 1),
-            if (hDue > 0) ...[
-              grey(tr(' and kept ', ' y has cumplido el ')),
-              fact(Ic.flame, tr('${(hDone * 100 / hDue).round()}% of your habits', '${(hDone * 100 / hDue).round()} % de tus hábitos'), 2),
-            ],
             grey('.'),
           ]),
           const SizedBox(height: Sp.xl),

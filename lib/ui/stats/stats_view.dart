@@ -17,7 +17,6 @@ import '../../logic/study_now.dart';
 import '../../mobile/m_kit.dart' show M;
 import '../common.dart';
 import '../dots.dart';
-import '../glyph.dart';
 import '../kit.dart';
 import '../study/study_view.dart' show openStudy;
 import '../today/day_sentence.dart';
@@ -198,7 +197,6 @@ class _StatsViewState extends State<StatsView> with KeepsPlace {
                       Builder(builder: (context) {
                         final prio = [for (var i = 3; i >= 0; i--) if (st.byPriority[i] > 0) (prioNames[i], st.byPriority[i], priorityColor(Priority.values[i], C.dim))];
                         final tags = st.byTag.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
-                        final hs = memo.habits;
                         final left = <Widget>[
                           if (prio.length > 1) ShareLine(title: tr('Does your time go to what matters?', '¿Haces lo importante?'), parts: prio),
                           if (tags.length > 1) ShareLine(title: tr('What is it about?', '¿De qué va lo que haces?'), parts: [for (final e in tags) ('#${e.key}', e.value, tagColor(e.key))]),
@@ -208,8 +206,6 @@ class _StatsViewState extends State<StatsView> with KeepsPlace {
                                   (st.realMin > st.estimateMin * 1.2 ? tr('You usually take longer than you think.', 'Sueles tardar más de lo que calculas.') : (st.realMin < st.estimateMin * .8 ? tr('You\'re faster than you think.', 'Vas más rápido de lo que calculas.') : tr('Your estimates are on track.', 'Tus estimaciones van bien.'))),
                               style: TextStyle(fontSize: Fs.md, color: C.muted, height: 1.45, fontWeight: FontWeight.w500),
                             ),
-                          if (hs.isNotEmpty && destOn(Dest.habits))
-                            _Part(title: tr('Habits', 'Hábitos'), meta: '${(st.habitRate * 100).round()} %', child: Column(children: [for (final (h, rate, streak) in hs) _HabitRow(h: h, rate: rate, streak: streak)])),
                         ];
                         final doneCard = _DoneCard(
                           done: st.done,
@@ -264,7 +260,6 @@ class _Memo {
     final top = months.entries.where((e) => e.value > 0).fold<MapEntry<(int, int), int>?>(null, (a, b) => a == null || b.value > a.value ? b : a);
     bestMonth = top == null ? null : DateFormat('MMMM', Lang.code).format(DateTime(top.key.$1, top.key.$2));
     next = studyPicks(Vault.instance.subjects.values, const [], DateTime.now()).where((p) => p.subject != null).firstOrNull;
-    habits = [for (final h in s.activeHabits.take(7)) (h, h.rate(st.today, days: days), h.currentStreak(st.today))];
     for (final t in s.tasks.values) {
       if (!t.isDone || t.completedAt == null || t.isNote || t.template || t.deletedAt != null) continue;
       final l = s.listOf(t);
@@ -336,7 +331,6 @@ class _Memo {
   late final int yearTotal;
   late final String? bestMonth;
   late final StudyPick? next;
-  late final List<(Habit, double, int)> habits;
   late final tasks = FlowData(st.days, st.today, minutes: false), focus = FlowData(st.days, st.today, minutes: true);
 }
 
@@ -512,76 +506,6 @@ class _Ask extends StatelessWidget {
           Btn(label, icon: icon, dense: true, fill: _onPage(context), onTap: onTap),
         ]),
       );
-}
-
-/// Un hábito: su icono dentro de un anillo que se llena con lo cumplido.
-class _HabitRow extends StatelessWidget {
-  const _HabitRow({required this.h, required this.rate, required this.streak});
-  final Habit h;
-  final double rate;
-  final int streak;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        height: 54,
-        child: Row(children: [
-          SizedBox(
-            width: 38,
-            height: 38,
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0, end: rate.clamp(0, 1).toDouble()),
-              duration: Mo.slow * 2,
-              curve: Mo.settle,
-              builder: (_, v, child) => CustomPaint(painter: _Ring(segments: [(v, h.colorValue)], stroke: 3.5, gap: 0), child: child),
-              child: Center(child: Glyph(h.emoji, size: 15, color: C.ink(h.colorValue))),
-            ),
-          ),
-          const SizedBox(width: Sp.md),
-          Expanded(
-            child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(h.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w600, color: C.text)),
-              Text(streak > 1 ? tr('$streak days in a row', '$streak días seguidos') : tr('No streak yet', 'Sin racha aún'),
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: C.faint, fontWeight: FontWeight.w500)),
-            ]),
-          ),
-          Text('${(rate * 100).round()} %', style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w700, color: C.text, fontFeatures: _tab)),
-        ]),
-      );
-}
-
-/// Anillo por segmentos (fracciones de 0 a 1 que suman como mucho 1), con un hueco entre ellos.
-class _Ring extends CustomPainter {
-  const _Ring({required this.segments, this.stroke = 8, this.gap = .035});
-  final List<(double, Color)> segments;
-  final double stroke;
-  final double gap;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final r = Rect.fromLTWH(stroke / 2, stroke / 2, size.width - stroke, size.height - stroke);
-    final track = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
-      ..color = C.s6;
-    canvas.drawArc(r, 0, 2 * pi, false, track);
-    final many = segments.where((x) => x.$1 > 0).length > 1;
-    var a = -pi / 2;
-    for (final (f, c) in segments) {
-      if (f <= 0) continue;
-      final sweep = 2 * pi * f;
-      final g = many ? 2 * pi * gap : 0.0;
-      final p = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = stroke
-        ..strokeCap = StrokeCap.round
-        ..color = c;
-      if (sweep - g > 0.001) canvas.drawArc(r, a + g / 2, sweep - g, false, p);
-      a += sweep;
-    }
-  }
-
-  @override
-  bool shouldRepaint(_Ring old) => old.segments != segments || old.stroke != stroke;
 }
 
 class _YearHeat extends StatefulWidget {

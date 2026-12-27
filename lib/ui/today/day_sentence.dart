@@ -25,7 +25,6 @@ class TodaySentence extends StatelessWidget {
     final all = s.tasks.values.where((t) => t.deletedAt == null && !t.isNote && !t.template && (t.parentId == null || !s.tasks.containsKey(t.parentId)));
     final day = all.where((t) => t.due != null && dateOnly(t.due!) == today).toList();
     final overdue = all.where((t) => t.isOpen && t.isOverdue(now) && dateOnly(t.due!) != today).toList();
-    final habits = destOn(Dest.habits) ? s.habits.values.where((h) => !h.archived && h.scheduledOn(today)).toList() : <Habit>[];
     return DaySentence(
       greet: greet,
       day: today,
@@ -35,10 +34,7 @@ class TodaySentence extends StatelessWidget {
       open: day.where((t) => t.isOpen).toList(),
       done: day.where((t) => !t.isOpen).length,
       overdue: overdue,
-      habits: habits,
-      habitsDone: habits.where((h) => h.doneOn(today)).length,
       onOverdue: () => Nav.instance.select(const Sel.smart(SmartList.all)),
-      onHabits: () => Nav.instance.go(Dest.habits),
     );
   }
 }
@@ -55,10 +51,7 @@ class DaySentence extends StatelessWidget {
     required this.open,
     required this.done,
     required this.overdue,
-    required this.habits,
-    required this.habitsDone,
     required this.onOverdue,
-    required this.onHabits,
   });
   final DateTime day;
   final DateTime today;
@@ -67,10 +60,7 @@ class DaySentence extends StatelessWidget {
   final List<Task> open;
   final int done;
   final List<Task> overdue;
-  final List<Habit> habits;
-  final int habitsDone;
   final VoidCallback onOverdue;
-  final VoidCallback onHabits;
   final bool greet;
 
   /// Minutos de foco de ese día; se dicen solo si hay alguno.
@@ -93,7 +83,6 @@ class DaySentence extends StatelessWidget {
     final isToday = day == today;
     final past = day.isBefore(today);
     final n = open.length;
-    final hLeft = habits.length - habitsDone;
     final spans = <InlineSpan>[];
     void grey(String t) => spans.add(TextSpan(text: t, style: _grey));
     var order = 0;
@@ -106,7 +95,6 @@ class DaySentence extends StatelessWidget {
     if (isToday && greet) spans.add(TextSpan(text: '$_hello ', style: TextStyle(color: C.text, fontWeight: FontWeight.w700)));
     final facts = <void Function()>[
       if (n > 0) () => chip(Ic.circleCheck, Lang.es ? '$n ${n == 1 ? 'tarea' : 'tareas'}' : '$n ${n == 1 ? 'task' : 'tasks'}'),
-      if (hLeft > 0) () => chip(Ic.flame, Lang.es ? '$hLeft ${hLeft == 1 ? 'hábito' : 'hábitos'}' : '$hLeft ${hLeft == 1 ? 'habit' : 'habits'}', onTap: onHabits),
     ];
     if (facts.isEmpty) {
       if (past) {
@@ -115,7 +103,7 @@ class DaySentence extends StatelessWidget {
           chip(Ic.circleCheck, Lang.es ? '$done ${done == 1 ? 'tarea' : 'tareas'}' : '$done ${done == 1 ? 'task' : 'tasks'}');
           grey('.');
         }
-      } else if (done > 0 || habitsDone > 0) {
+      } else if (done > 0) {
         grey(isToday ? tr('Everything is done. Enjoy the rest of the day.', 'Lo tienes todo hecho. Disfruta del resto del día.') : tr('Everything is done for that day.', 'Ese día ya está hecho.'));
       } else {
         grey(isToday ? tr('Your day is clear. Jot something down with + or take a break.', 'Tienes el día libre. Apunta algo con + o descansa.') : tr('Nothing planned yet. Tap + to add something.', 'Aún no hay nada. Toca + para apuntar algo.'));

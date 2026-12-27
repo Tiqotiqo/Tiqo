@@ -140,7 +140,7 @@ class _PaletteState extends State<_Palette> {
       book == null ? t.name : bookLine(book),
       (c) => t.kind == 'file' ? _openFile(t.id) : t.open(c),
       hint: hint ?? (book == null ? _about(t) : t.fact),
-      color: task != null ? AppState.instance.colorOf(task) : (const {'subject', 'event', 'count', 'habit', 'project', 'exam', 'file'}.contains(t.kind) ? t.color : null),
+      color: task != null ? AppState.instance.colorOf(task) : (const {'subject', 'event', 'count', 'project', 'exam', 'file'}.contains(t.kind) ? t.color : null),
       key: '${t.kind}:${t.id}',
       score: score,
     );
@@ -180,7 +180,6 @@ class _PaletteState extends State<_Palette> {
       'count': (tr('Countdowns', 'Cuentas atrás'), [for (final c in s.countdowns.values) (c.id, c.title, () => '')]),
       'project': (tr('Projects', 'Proyectos'), [for (final p in v.projects.values) if (!p.archived) (p.id, p.name, () => plain(p.about))]),
       'chat': (tr('Chats with Tiqo', 'Chats con Tiqo'), [for (final t in v.threadList) (t.id, t.title, () => '')]),
-      'habit': (tr('Habits', 'Hábitos'), [for (final h in s.activeHabits) (h.id, h.name, () => '')]),
     };
   }
 
