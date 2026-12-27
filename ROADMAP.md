@@ -11,9 +11,8 @@ Where Tiqotiqo is and where it's going. Nothing here has a fixed date: things mo
 - [x] Eisenhower matrix, Kanban and timeline
 - [x] Countdowns for the dates that matter
 
-**Build habits and focus**
-- [x] Habits with streaks, weekly goals and a consistency map
-- [x] Focus with Pomodoro and stopwatch, linked to tasks and habits
+**Focus**
+- [x] Focus with Pomodoro and stopwatch, linked to tasks and subjects
 - [x] Stats and a review of your day and week
 
 **Think and study**

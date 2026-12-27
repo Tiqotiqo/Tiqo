@@ -18,8 +18,6 @@
 </p>
 
 <p align="center">
-  <img src=".github/screenshots/phone-habits.webp" width="24%" alt="Habits with streaks on Android" />
-  &nbsp;&nbsp;
   <img src=".github/screenshots/phone-study.webp" width="24%" alt="Studies on Android" />
   &nbsp;&nbsp;
   <img src=".github/screenshots/phone-focus.webp" width="24%" alt="Focus timer with the dot clock on Android" />
@@ -31,7 +29,7 @@ I'm a big fan of Obsidian. I love the freedom it gives you: a huge community, th
 
 Then I launched [Streak](https://github.com/InlitX/streak), and a community of students and people who use it every day grew around it. Talking to them, I saw that many had the same needs I had. So I thought: why not take that little app to the next level? That's how Tiqotiqo was born.
 
-Tiqotiqo brings everything together in one place. Tasks, calendar, habits, Focus, notes, a canvas to draw and think on, and your subjects organized like your school or university portal, each with its files, notes, assignments and exams, arranged your way. It's made with students in mind, but anyone who wants to plan their day or take notes can use it. You shouldn't have to keep searching for the perfect app that has everything, and you shouldn't have to pay with your data to get the basics.
+Tiqotiqo brings everything together in one place. Tasks, calendar, Focus, notes, a canvas to draw and think on, and your subjects organized like your school or university portal, each with its files, notes, assignments and exams, arranged your way. It's made with students in mind, but anyone who wants to plan their day or take notes can use it. You shouldn't have to keep searching for the perfect app that has everything, and you shouldn't have to pay with your data to get the basics.
 
 It's also not meant to be an app that just sits there. We've all been there: you find a new app, you want to start, and then you get lost in it and nothing changes. Tiqotiqo tries to get past that point and actually pull you in, so you get your things done and keep improving.
 
@@ -39,14 +37,12 @@ This isn't the end, it's the beginning. I hope the community around Streak and m
 
 ## Roadmap
 
-Tiqotiqo already covers tasks, calendar, habits, Focus, notes, canvas, boards and studies on Android, Windows and Linux, in English and Spanish. Coming next:
+Tiqotiqo already covers tasks, calendar, Focus, notes, canvas, boards, studies, a library with its own reader and databases on Android, Windows and Linux, in English and Spanish. Coming next:
 
-- A calmer, faster interface, consistent across every section
-- Type `/` in a note to insert tables, callouts, toggles and more
-- Databases and collections, starting with books: cover, progress, status and notes
 - A lecture player for class videos, with timestamped notes
-- Split view: any two sections side by side, like vault and canvas
-- Flashcards, grade tracker, spaces, and import from Obsidian and Notion
+- Spaces to keep school, work and personal apart
+- Import from Obsidian and Notion
+- Direct, encrypted sync between your phone and your computer
 
 See the full [roadmap](ROADMAP.md), and [suggest an idea](https://github.com/Tiqotiqo/Tiqo/issues/new/choose) if something is missing.
 
