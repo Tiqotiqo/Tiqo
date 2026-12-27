@@ -34,7 +34,6 @@ final _spots = [
   _Spot(tr('Inbox', 'Bandeja'), Ic.inbox, Dest.tasks, sel: Sel.smart(SmartList.inbox)),
   _Spot(tr('Upcoming', 'Próximos'), Ic.calendarRange, Dest.upcoming),
   _Spot(tr('Calendar', 'Calendario'), Ic.calendarDays, Dest.calendar),
-  _Spot(tr('Habits', 'Hábitos'), Ic.flame, Dest.habits),
   _Spot(tr('Notes', 'Notas'), Ic.notebook, Dest.notes),
   _Spot('Focus', Ic.timer, Dest.focus),
   _Spot(tr('All', 'Todas'), Ic.squareCheck, Dest.tasks, sel: Sel.smart(SmartList.all)),
@@ -81,7 +80,6 @@ class MobileMenu extends StatelessWidget {
 
     int? count(_Spot x) => switch (x.dest) {
           Dest.today => s.countFor(const Sel.smart(SmartList.today)),
-          Dest.habits => cn.habitsDue,
           Dest.tasks when x.sel?.smart == SmartList.inbox => cn.inbox,
           Dest.tasks when x.sel?.smart == SmartList.all => s.countFor(const Sel.smart(SmartList.all)),
           _ => null,

@@ -28,11 +28,9 @@ class HomeWidgets {
   static bool get onIphone => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
   static const _group = 'group.app.inlitx.tiqo';
 
-  static bool _has(String kind) => !onIphone || kind != 'habits';
 
   static const _kinds = {
     'today': ('TodayWidget', Size(340, 176)),
-    'habits': ('HabitsWidget', Size(340, 104)),
     'week': ('WeekWidget', Size(340, 176)),
     'focus': ('FocusWidget', Size(168, 168)),
     'countdown': ('CountdownWidget', Size(168, 168)),
@@ -85,8 +83,6 @@ class HomeWidgets {
       case 'add':
         nav.go(Dest.today);
         nav.requestQuickAdd();
-      case 'habits':
-        nav.go(Dest.habits);
       case 'calendar':
         nav.go(Dest.calendar);
       case 'focus':
@@ -108,7 +104,7 @@ class HomeWidgets {
       final now = DateTime.now();
       final today = dateOnly(now);
       final days = [today, addDays(today, 1)];
-      for (final e in _kinds.entries.where((e) => _has(e.key))) {
+      for (final e in _kinds.entries) {
         for (final d in days) {
           final w = _build(e.key, d, d == today ? now : d);
           if (w == null) continue;
@@ -143,12 +139,11 @@ class HomeWidgets {
     }
   }
 
-  static List<(String, String, String)> get gallery => [for (final g in _gallery) if (_has(g.$1)) g];
+  static List<(String, String, String)> get gallery => _gallery;
 
   static final _gallery = [
     ('today', tr('Today', 'Hoy'), tr('Today\'s tasks and a button to add more.', 'Tus tareas de hoy y un botón para apuntar.')),
     ('week', tr('Week', 'Semana'), tr('The next 7 days at a glance.', 'Los próximos 7 días de un vistazo.')),
-    ('habits', tr('Habits', 'Hábitos'), tr('How your habits are going today.', 'Cómo vas con tus hábitos hoy.')),
     ('focus', 'Focus', tr('Your focus time for the day.', 'Tu tiempo de concentración del día.')),
     ('countdown', tr('Countdown', 'Cuenta atrás'), tr('The days left until your date.', 'Los días que faltan para tu fecha.')),
   ];
@@ -234,7 +229,6 @@ class HomeWidgets {
 
   static Widget? _build(String kind, DateTime day, DateTime now) => switch (kind) {
         'today' => _TodayW(day: day, now: now),
-        'habits' => _HabitsW(day: day, now: now),
         'week' => _WeekW(day: day, now: now),
         'focus' => _FocusW(day: day),
         'countdown' => _CountdownW(day: day),
@@ -259,32 +253,6 @@ class _Frame extends StatelessWidget {
           child: _StyleScope(style: style, child: DefaultTextStyle(style: _t(13), child: child)),
         ),
       );
-}
-
-class _RingP extends CustomPainter {
-  _RingP(this.v, this.color, this.w, [Color? track]) : track = track ?? C.active;
-  final double v;
-  final Color color;
-  final double w;
-  final Color track;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final r = (Offset.zero & size).deflate(w / 2);
-    canvas.drawArc(r, 0, math.pi * 2, false, Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = w
-      ..color = track);
-    if (v <= 0) return;
-    canvas.drawArc(r, -math.pi / 2, math.pi * 2 * v.clamp(0, 1), false, Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = w
-      ..strokeCap = StrokeCap.round
-      ..color = color);
-  }
-
-  @override
-  bool shouldRepaint(_RingP o) => o.v != v || o.color != color;
 }
 
 String _hm(DateTime d) => AppState.instance.use24h ? DateFormat('H:mm').format(d) : DateFormat('h:mm a').format(d);
@@ -341,7 +309,7 @@ class WStyle {
           LookMode.system => [('', on(true)), ('_n', on(false))],
         };
 
-  static WStyle of(String kind) => WStyle(const {'today': 'uva', 'week': 'oceano', 'habits': 'bosque', 'focus': 'medianoche', 'countdown': 'lavanda'}[kind] ?? 'uva', 100);
+  static WStyle of(String kind) => WStyle(const {'today': 'uva', 'week': 'oceano', 'focus': 'medianoche', 'countdown': 'lavanda'}[kind] ?? 'uva', 100);
 
   static WStyle parse(String raw) {
     final p = raw.split(':');
@@ -619,86 +587,6 @@ class _TodayW extends StatelessWidget {
                       child: Padding(padding: const EdgeInsets.only(left: 23, top: 1), child: Text(tr('+$more more', '+$more más'), style: w.t(10.5, c: w.cardSoft))),
                     ),
                 ]),
-              ),
-          ]),
-        ),
-      ]),
-    );
-  }
-}
-
-class _HabitsW extends StatelessWidget {
-  const _HabitsW({required this.day, required this.now});
-  final DateTime day;
-  final DateTime now;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = AppState.instance;
-    final hs = s.habits.values.where((h) => !h.archived && h.scheduledOn(day)).toList()..sort((a, b) => a.order.compareTo(b.order));
-    final doneN = hs.where((h) => h.doneOn(day)).length;
-    final streak = hs.isEmpty ? 0 : hs.map((h) => h.currentStreak(day)).reduce(math.max);
-    final all = hs.isNotEmpty && doneN == hs.length;
-    final late = dateOnly(now) == day && now.hour >= 18 && !all && streak > 0;
-    final w = _theme(context);
-    final mood = hs.isEmpty ? TiqoMood.sleep : (all ? TiqoMood.love : (late ? TiqoMood.think : (doneN == 0 ? TiqoMood.look : TiqoMood.happy)));
-    final head = hs.isEmpty
-        ? tr('Free today', 'Hoy libre')
-        : all
-        ? tr('Streak safe!', '¡Racha a salvo!')
-        : late
-        ? tr('Keep it alive!', '¡Que no se apague!')
-        : streak > 0
-        ? tr('$doneN of ${hs.length} today', '$doneN de ${hs.length} hoy')
-        : tr('Start your streak!', '¡Empieza tu racha!');
-    final shown = hs.take(3).toList();
-    final ink = w.dark ? Colors.white : _ink;
-    return _Scene(
-      w: w,
-      confetti: all,
-      child: Stack(children: [
-        _at(w, left: -8, bottom: -14, child: _tiqo(w, mood, 98)),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(94, 10, 14, 10),
-          child: Row(children: [
-            Expanded(
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Icon(Ic.flame, size: 24, color: w.dark ? Colors.white : const Color(0xFFFF7A00), shadows: w.shadows),
-                  const SizedBox(width: 2),
-                  Text('$streak', style: w.big(32, h: 1)),
-                  const SizedBox(width: 4),
-                  Padding(padding: const EdgeInsets.only(bottom: 3), child: Text(streak == 1 ? tr('day', 'día') : tr('days', 'días'), style: w.t(12.5, w: FontWeight.w900, c: w.soft))),
-                ])),
-                const SizedBox(height: 3),
-                Text(head, maxLines: 1, overflow: TextOverflow.ellipsis, style: w.t(12, w: FontWeight.w900)),
-              ]),
-            ),
-            for (final h in shown)
-              Padding(
-                padding: const EdgeInsets.only(left: 6),
-                child: Builder(builder: (_) {
-                  final ok = h.doneOn(day);
-                  final v = ok ? 1.0 : (h.countOn(day) / math.max(1, h.goal)).clamp(0.0, 1.0);
-                  return SizedBox.square(
-                    dimension: 38,
-                    child: CustomPaint(
-                      painter: _RingP(v, ink, 3.4, w.faint),
-                      child: Center(
-                        child: Container(
-                          width: 27,
-                          height: 27,
-                          decoration: BoxDecoration(color: ok ? ink : Colors.transparent, shape: BoxShape.circle),
-                          child: Center(
-                            child: ok
-                                ? Icon(Ic.check, size: 16, color: w.inv ? _ink : w.pal.bg)
-                                : (h.emoji.isNotEmpty ? Glyph(h.emoji, size: 16, color: ink) : Icon(Ic.flame, size: 16, color: ink)),
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                }),
               ),
           ]),
         ),

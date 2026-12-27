@@ -32,6 +32,7 @@ abstract final class M {
   static const titleNudge = (tap - Fs.x3 * 1.1) / 2;
   static const side = 16.0;
 
+  static const top = 2.0;
   static const tap = 44.0;
 
   static Color get amber => C.amber;
@@ -68,7 +69,6 @@ final _names = {
   Dest.upcoming: tr('Upcoming', 'Próximos'),
   Dest.calendar: tr('Calendar', 'Calendario'),
   Dest.matrix: tr('Matrix', 'Matriz'),
-  Dest.habits: tr('Habits', 'Hábitos'),
   Dest.countdowns: tr('Countdowns', 'Cuentas atrás'),
   Dest.settings: tr('Settings', 'Ajustes'),
   Dest.personalize: tr('Appearance', 'Apariencia'),

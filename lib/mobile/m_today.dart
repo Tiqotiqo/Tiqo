@@ -18,8 +18,6 @@ import '../data/app_state.dart';
 import '../data/models.dart';
 import '../data/vault.dart';
 import '../ui/common.dart';
-import '../ui/glyph.dart';
-import '../ui/habits/habits_view.dart' show HabitNav;
 import '../ui/home/start_card.dart';
 import '../ui/kit.dart';
 import '../ui/library/book_links.dart' show ReadingCard, readingNow;
@@ -111,10 +109,6 @@ class _MTodayState extends State<MToday> with SingleTickerProviderStateMixin {
     final overdue = isToday ? (all.where((t) => t.shownOpen && (t.isOverdue(now) || !t.isOpen && dateOnly(t.due!).isBefore(today)) && dateOnly(t.due!) != today).toList()..sort(s.compareFor(SortBy.date))) : <Task>[];
     final open = dayTasks.where((t) => t.shownOpen).toList();
     final done = dayTasks.where((t) => !t.shownOpen).toList();
-    final habits = destOn(Dest.habits) && s.setting('todayHabits', true)
-        ? (s.habits.values.where((h) => !h.archived && h.scheduledOn(_day)).toList()..sort((a, b) => a.order.compareTo(b.order)))
-        : <Habit>[];
-
     final title = isToday
         ? tr('Today', 'Hoy')
         : _day == addDays(today, 1)
@@ -126,9 +120,8 @@ class _MTodayState extends State<MToday> with SingleTickerProviderStateMixin {
 
     final timed = open.where((t) => t.hasTime).toList()..sort((a, b) => a.due!.compareTo(b.due!));
     final loose = open.where((t) => !t.hasTime).toList();
-    final hDone = habits.where((h) => h.doneOn(_day)).length;
-    final total = open.length + done.length + habits.length;
-    final got = dayTasks.where((t) => !t.isOpen).length + hDone;
+    final total = open.length + done.length;
+    final got = dayTasks.where((t) => !t.isOpen).length;
     _hadStart = isToday && (startPicksNow().isNotEmpty || _hadStart && Task.kept.isNotEmpty);
     final start = _hadStart && s.setting('startCard', true);
     const barH = M.tap;
@@ -196,10 +189,7 @@ class _MTodayState extends State<MToday> with SingleTickerProviderStateMixin {
                   open: open,
                   done: done.length,
                   overdue: overdue,
-                  habits: habits,
-                  habitsDone: hDone,
                   onOverdue: () => Nav.instance.select(const Sel.smart(SmartList.all)),
-                  onHabits: () => Nav.instance.go(Dest.habits),
                 )),
               ),
             ),
@@ -231,11 +221,6 @@ class _MTodayState extends State<MToday> with SingleTickerProviderStateMixin {
               ...[
                 MLabel(tr('Reading', 'Leyendo'), trailing: MLink(tr('Library', 'Biblioteca'), onTap: () => Nav.instance.go(Dest.library))),
                 ReadingCard(book: reading, color: M.card),
-              ],
-            if (habits.isNotEmpty)
-              ...[
-                MLabel(tr('Habits', 'Hábitos'), count: habits.length, trailing: MLink(tr('See all', 'Ver todos'), onTap: () => Nav.instance.go(Dest.habits))),
-                _HabitRing(habits: habits, day: _day),
               ],
             if (done.isNotEmpty) ...[
               const SizedBox(height: Sp.sm),
@@ -330,7 +315,6 @@ class _MTodayState extends State<MToday> with SingleTickerProviderStateMixin {
     final s = AppState.instance;
     final box = bc.findRenderObject() as RenderBox;
     final v = await menuAt<String>(bc, box.localToGlobal(Offset(box.size.width, box.size.height + 6)), [
-      MenuOpt('habits', tr('${s.setting('todayHabits', true) ? 'Hide' : 'Show'} habits', '${s.setting('todayHabits', true) ? 'Ocultar' : 'Mostrar'} hábitos'), icon: Ic.flame),
       if (overdue.isNotEmpty) MenuOpt('overdue', tr('Move overdue to today', 'Pasar vencidas a hoy'), icon: Ic.rotateCcw),
       if (overdue.length > 1) MenuOpt('spread', tr('Spread overdue over the week', 'Repartir vencidas en la semana'), icon: Ic.calendarDays),
       MenuOpt('start', s.setting('startCard', true) ? tr('Hide where to start', 'Ocultar por dónde empezar') : tr('Show where to start', 'Mostrar por dónde empezar'), icon: IcF.play),
@@ -339,8 +323,6 @@ class _MTodayState extends State<MToday> with SingleTickerProviderStateMixin {
     ]);
     if (v == null || !mounted) return;
     switch (v) {
-      case 'habits':
-        s.setSetting('todayHabits', !s.setting('todayHabits', true));
       case 'overdue':
         replanLate(context, overdue, spread: false);
       case 'spread':
@@ -353,32 +335,6 @@ class _MTodayState extends State<MToday> with SingleTickerProviderStateMixin {
         if (mounted) showWeekReview(context);
     }
   }
-}
-
-class _Ring extends CustomPainter {
-  _Ring(this.v, this.color, {this.width = 4.5});
-  final double v;
-  final Color color;
-  final double width;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = width;
-    final r = (Offset.zero & size).deflate(w / 2);
-    canvas.drawArc(r, 0, math.pi * 2, false, Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = w
-      ..color = M.track);
-    if (v < .01) return;
-    canvas.drawArc(r, -math.pi / 2, math.pi * 2 * v.clamp(0, 1), false, Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = w
-      ..strokeCap = StrokeCap.round
-      ..color = color);
-  }
-
-  @override
-  bool shouldRepaint(_Ring o) => o.v != v || o.color != color;
 }
 
 class _TaskCard extends StatelessWidget {
@@ -446,93 +402,6 @@ class _MoreRow extends StatelessWidget {
           ]),
         ),
       );
-}
-
-class _HabitRing extends StatelessWidget {
-  const _HabitRing({required this.habits, required this.day});
-  final List<Habit> habits;
-  final DateTime day;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 96,
-      child: EdgeFade(
-        horizontal: true,
-        top: 20,
-        bottom: 36,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          padding: EdgeInsets.zero,
-          itemCount: habits.length > 6 ? 6 : habits.length,
-          separatorBuilder: (_, __) => const SizedBox(width: 6),
-          itemBuilder: (_, i) => i == 5 && habits.length > 6 ? _MoreDot(n: habits.length - 5) : _HabitDot(habit: habits[i], day: day),
-        ),
-      ),
-    );
-  }
-}
-
-class _HabitDot extends StatelessWidget {
-  const _HabitDot({required this.habit, required this.day});
-  final Habit habit;
-  final DateTime day;
-
-  @override
-  Widget build(BuildContext context) {
-    final h = habit;
-    final count = h.countOn(day);
-    final done = h.doneOn(day);
-    final goal = math.max(1, h.goal);
-    final ratio = done ? 1.0 : (count / goal).clamp(0.0, 1.0);
-    final c = h.colorValue;
-    return MPress(
-      scale: .9,
-      wash: false,
-      onTap: () {
-        HapticFeedback.lightImpact();
-        AppState.instance.habitTap(h, day);
-      },
-      onLongPress: () {
-        HabitNav.open.value = h.id;
-        Nav.instance.go(Dest.habits);
-      },
-      child: SizedBox(
-        width: 76,
-        child: Column(children: [
-          SizedBox(
-            width: 62,
-            height: 62,
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(end: ratio),
-              duration: MMo.draw,
-              curve: MMo.ease,
-              builder: (_, v, __) => CustomPaint(
-                painter: _Ring(v, c, width: 5),
-                child: Center(
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 260),
-                    curve: const Cubic(0.23, 1, 0.32, 1),
-                    width: 46,
-                    height: 46,
-                    decoration: const BoxDecoration(shape: BoxShape.circle),
-                    alignment: Alignment.center,
-                    child: MIconSwap(
-                      child: done
-                          ? MTick(key: const ValueKey('done'), size: 26, color: C.ink(c))
-                          : KeyedSubtree(key: const ValueKey('todo'), child: h.emoji.isNotEmpty ? Glyph(h.emoji, size: 22, color: C.ink(c)) : Icon(Ic.flame, size: 22, color: C.ink(c))),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 6),
-          FitText(h.name, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: done ? C.faint : C.text2), minScale: .8, align: Alignment.center),
-        ]),
-      ),
-    );
-  }
 }
 
 class _DayScore extends StatelessWidget {
@@ -692,32 +561,6 @@ class _NowMark extends StatelessWidget {
           ),
           Expanded(child: Center(child: Container(height: 1.5, decoration: BoxDecoration(color: nowColor, borderRadius: BorderRadius.circular(1))))),
         ]),
-      );
-}
-
-class _MoreDot extends StatelessWidget {
-  const _MoreDot({required this.n});
-  final int n;
-
-  @override
-  Widget build(BuildContext context) => MPress(
-        onTap: () => Nav.instance.go(Dest.habits),
-        scale: .9,
-        wash: false,
-        child: SizedBox(
-          width: 76,
-          child: Column(children: [
-            Container(
-              width: 62,
-              height: 62,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: M.track, width: 5)),
-              child: Text('+$n', style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w700, color: C.text2)),
-            ),
-            const SizedBox(height: 6),
-            Text(tr('More', 'Más'), style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w600, color: C.faint)),
-          ]),
-        ),
       );
 }
 
