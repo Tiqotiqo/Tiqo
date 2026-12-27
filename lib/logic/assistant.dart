@@ -207,7 +207,7 @@ String _always(ModelRoom room) =>
         'Escribe en Markdown; las fórmulas, entre \$ o \$\$.\n'
         'Cómo es Tiqotiqo: tareas (con fecha, hora, prioridad, etiquetas #, lista y subtareas), listas, calendario con eventos, '
         'notas en Markdown con [[enlaces]], asignaturas con temas (sin ver, visto, repasado, dominado), exámenes, horario y archivos, '
-        'tarjetas de repaso, biblioteca de libros, bases de datos, tableros con tarjetas y flechas, hábitos, cuentas atrás y Focus. '
+        'tarjetas de repaso, biblioteca de libros, bases de datos, tableros con tarjetas y flechas, cuentas atrás y Focus. '
         'Para un plan de estudio: mira la asignatura con list_subjects, añade temas o el examen si faltan y usa make_study_plan. '
         'Antes de crear muchas cosas, di qué vas a hacer.\n'
         'Para actuar sobre la app, escribe al final una o varias líneas exactamente así:\n'

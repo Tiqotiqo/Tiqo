@@ -31,7 +31,6 @@ class Stats {
   late int streak;
   late int bestStreak;
   late Map<DateTime, int> year;
-  late double habitRate;
   late int estimateMin;
   late int realMin;
   late int score;
@@ -107,24 +106,11 @@ class Stats {
       if (k.isBefore(yFrom)) continue;
       year[k] = (year[k] ?? 0) + 1;
     }
-    var scheduled = 0;
-    var hit = 0;
-    for (final h in s.habits.values.where((h) => !h.archived)) {
-      final first = h.firstDay;
-      for (var i = 0; i < days; i++) {
-        final x = addDays(from, i);
-        if (x.isBefore(first) || !h.scheduledOn(x)) continue;
-        if (x == today && !h.doneOn(x) && !h.relapseOn(x)) continue;
-        scheduled++;
-        if (h.doneOn(x)) hit++;
-      }
-    }
-    habitRate = scheduled == 0 ? 0 : hit / scheduled;
     final estimated = done.where((t) => t.estimate > 0 || (t.duration ?? 0) > 0).toList();
     estimateMin = estimated.fold(0, (a, t) => a + (t.estimate > 0 ? t.estimate * 25 : t.duration!));
     realMin = estimated.fold(0, (a, t) => a + t.focusMinutes);
     final allDone = all.where((t) => t.status == TaskStatus.done).length;
-    score = allDone * 10 + s.sessions.values.fold<int>(0, (a, b) => a + b.minutes) ~/ 5 + s.habits.values.fold<int>(0, (a, h) => a + (h.quit ? 0 : h.log.length * 3));
+    score = allDone * 10 + s.sessions.values.fold<int>(0, (a, b) => a + b.minutes) ~/ 5;
     level = sqrt(score / 50).floor() + 1;
   }
 }

@@ -8,13 +8,12 @@ import '../data/vault.dart';
 import '../app/lang.dart';
 
 class Alert {
-  Alert({required this.key, required this.title, required this.body, required this.at, this.taskId, this.habitId, this.noteId, this.countdownId, this.subjectId, this.bookId});
+  Alert({required this.key, required this.title, required this.body, required this.at, this.taskId, this.noteId, this.countdownId, this.subjectId, this.bookId});
   final String key;
   final String title;
   final String body;
   final DateTime at;
   final String? taskId;
-  final String? habitId;
 
   final String? noteId;
 
@@ -98,19 +97,6 @@ class Reminders extends ChangeNotifier {
         out.add(Alert(key: 's|${t.id}|$snooze', title: t.title, body: tr('Snoozed', 'Pospuesta'), at: sAt, taskId: t.id));
       }
     }
-    for (final h in s.habits.values) {
-      if (h.archived || !h.scheduledOn(now) || (!h.quit && h.doneOn(now))) continue;
-      final snooze = s.setting<String?>('snooze:h:${h.id}', null);
-      final sAt = snooze == null ? null : DateTime.tryParse(snooze);
-      if (sAt != null && !sAt.isAfter(now)) {
-        out.add(Alert(key: 'sh|${h.id}|$snooze', title: h.name, body: tr('Snoozed', 'Pospuesto'), at: sAt, habitId: h.id));
-      }
-      for (final m in h.allReminders) {
-        final at = DateTime(now.year, now.month, now.day, 0, m);
-        if (at.isAfter(now) || at.isBefore(window)) continue;
-        out.add(Alert(key: 'h|${h.id}|${dayKey(now)}|$m', title: h.name, body: h.why.isNotEmpty ? h.why : (h.quit ? tr('Keep it up today', 'Sigue así hoy') : tr('Today\'s habit', 'Hábito de hoy')), at: at, habitId: h.id));
-      }
-    }
     final digest = s.setting('dailyDigest', -1);
     final dayAt = DateTime(now.year, now.month, now.day, 0, digest >= 0 ? digest : 9 * 60);
     final dayDue = !dayAt.isAfter(now);
@@ -186,14 +172,6 @@ class Reminders extends ChangeNotifier {
     final today = dateOnly(now);
     for (var i = 0; i <= days; i++) {
       final day = addDays(today, i);
-      for (final h in s.habits.values) {
-        if (h.archived || !h.scheduledOn(day) || (!h.quit && h.doneOn(day))) continue;
-        for (final m in h.allReminders) {
-          final at = DateTime(day.year, day.month, day.day, 0, m);
-          if (!inRange(at)) continue;
-          out.add(Alert(key: 'h|${h.id}|${dayKey(day)}|$m', title: h.name, body: h.why.isNotEmpty ? h.why : (h.quit ? tr('Keep it up today', 'Sigue así hoy') : tr('Today\'s habit', 'Hábito de hoy')), at: at, habitId: h.id));
-        }
-      }
       final digest = s.setting('dailyDigest', -1);
       final dayAt = DateTime(day.year, day.month, day.day, 0, digest >= 0 ? digest : 9 * 60);
       if (inRange(dayAt)) {
@@ -246,7 +224,6 @@ class Reminders extends ChangeNotifier {
     for (final a in fresh) {
       _fired.add(a.key);
       if (a.key.startsWith('s|')) AppState.instance.setSetting('snooze:${a.taskId}', null);
-      if (a.key.startsWith('sh|')) AppState.instance.setSetting('snooze:h:${a.habitId}', null);
       if (a.key.startsWith('sb|')) AppState.instance.setSetting('snooze:b:${a.bookId}', null);
       if (a.key.startsWith('sn|')) AppState.instance.setSetting('snooze:n:${a.noteId}', null);
       if (!pending.any((p) => p.key == a.key)) pending.add(a);
@@ -264,7 +241,6 @@ class Reminders extends ChangeNotifier {
   void snooze(Alert a, Duration d) {
     final at = snoozeUntil(DateTime.now(), d).toIso8601String();
     if (a.taskId != null) AppState.instance.setSetting('snooze:${a.taskId}', at);
-    if (a.habitId != null) AppState.instance.setSetting('snooze:h:${a.habitId}', at);
     if (a.noteId != null) AppState.instance.setSetting('snooze:n:${a.noteId}', at);
     if (a.bookId != null) AppState.instance.setSetting('snooze:b:${a.bookId}', at);
     dismiss(a);
@@ -280,8 +256,6 @@ class Reminders extends ChangeNotifier {
     final s = AppState.instance;
     final t = a.taskId == null ? null : s.tasks[a.taskId];
     if (t != null && t.isOpen) s.complete(t);
-    final h = a.habitId == null ? null : s.habits[a.habitId];
-    if (h != null && !h.quit && !h.doneOn(DateTime.now())) s.habitTap(h, DateTime.now(), set: h.goalOn(DateTime.now()));
     if (a.bookId != null) Vault.instance.readToday(a.bookId!);
     final n = a.noteId == null ? null : Vault.instance.notes[a.noteId];
     if (n != null && n.remindAt != null && !n.remindAt!.isAfter(DateTime.now())) Vault.instance.setNoteReminder(n, null);

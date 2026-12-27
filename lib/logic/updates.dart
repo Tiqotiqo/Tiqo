@@ -1,6 +1,6 @@
 export 'updates_stub.dart' if (dart.library.io) 'updates_io.dart';
 
-const appVersion = '0.1.0';
+const appVersion = '0.2.0';
 const appChannel = 'beta';
 const updateFeed = 'https://api.github.com/repos/Tiqotiqo/Tiqo/releases/latest';
 const websiteUrl = 'https://tiqotiqo.github.io';

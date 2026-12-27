@@ -20,7 +20,7 @@ import '../data/vault.dart' show Subject;
   return (hour: top(hours), weekday: top(days));
 }
 
-DateTime weekStartOf(DateTime now) => addDays(dateOnly(now), -((now.weekday - Habit.weekStart) % 7));
+DateTime weekStartOf(DateTime now) => addDays(dateOnly(now), -((now.weekday - firstWeekday) % 7));
 
 int studiedThisWeek(Subject s, DateTime now) {
   final from = weekStartOf(now);

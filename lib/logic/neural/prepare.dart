@@ -73,6 +73,19 @@ void unpackSpeechData(String archive, String into) {
   }
 }
 
+void unpackVoice(String archive, String into) {
+  final tar = TarDecoder().decodeBytes(BZip2Decoder().decodeBytes(File(archive).readAsBytesSync()));
+  for (final f in tar.files) {
+    if (!f.isFile || f.isSymbolicLink || f.name.startsWith('/') || f.name.contains('..') || f.name.contains(r'\')) continue;
+    final at = f.name.indexOf('/'), name = f.name.substring(at + 1);
+    final to = name.startsWith('espeak-ng-data/') ? 'datos/$name' : (name.endsWith('.onnx.json') ? 'c.json' : (name.endsWith('.onnx') ? 'm.onnx' : null));
+    if (to == null) continue;
+    File('$into/$to')
+      ..parent.createSync(recursive: true)
+      ..writeAsBytesSync(f.content as List<int>);
+  }
+}
+
 Uint8List wavBytes(Float32List s, int rate) {
   final b = ByteData(44 + s.length * 2);
   void tag(int at, String t) {

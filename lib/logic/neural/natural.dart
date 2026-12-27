@@ -93,7 +93,7 @@ class NaturalVoices extends ChangeNotifier {
   bool get _hasData => File('${root.path}/datos/espeak-ng-data/phontab').existsSync();
   String get _data => '${root.path}/datos/espeak-ng-data';
 
-  int cost(VoiceOffer o) => o.size + (_hasData ? 0 : _pack.size);
+  int cost(VoiceOffer o) => o.size + (_hasData || o.config == null ? 0 : _pack.size);
 
   void cancel() => _stop = true;
 
@@ -110,8 +110,23 @@ class NaturalVoices extends ChangeNotifier {
         return out;
       }
 
-      final config = await fetch(o.config, 'c.json'), model = await fetch(o.model, 'm.onnx');
-      await _ensureData(() => fetch(_pack, 'datos.tar.bz2'));
+      final File config, model;
+      if (o.config case final c?) {
+        config = await fetch(c, 'c.json');
+        model = await fetch(o.model, 'm.onnx');
+        await _ensureData(() => fetch(_pack, 'datos.tar.bz2'));
+      } else {
+        final all = (await fetch(o.model, 'todo.tar.bz2')).path, half = '${tmp.path}/abierto';
+        await Directory(half).create();
+        await _unpack(all, half);
+        if (_stop) throw const _Stopped();
+        config = File('$half/c.json');
+        model = File('$half/m.onnx');
+        if (!config.existsSync() || !model.existsSync()) throw const BadVoiceError(BadVoice.model);
+        if (!_hasData) {
+          await Directory('$half/datos').rename('${root.path}/datos');
+        }
+      }
       await _install(o.id, name: o.speakers.length == 1 ? o.speakers.first.label : o.place, model: model, config: config, own: false);
       return true;
     } catch (e) {
@@ -175,6 +190,8 @@ class NaturalVoices extends ChangeNotifier {
     progress = p.clamp(0, 1);
     notifyListeners();
   }
+
+  static Future<void> _unpack(String all, String half) => Isolate.run(() => unpackVoice(all, half));
 
   Future<void> _ensureData(Future<File> Function() fetch) async {
     if (_hasData) return;

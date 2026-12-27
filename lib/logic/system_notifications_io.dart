@@ -11,7 +11,6 @@ import 'package:timezone/timezone.dart' as tz;
 import '../app/nav.dart';
 import '../data/app_state.dart';
 import '../data/vault.dart';
-import '../ui/habits/habits_view.dart' show HabitNav;
 import '../ui/notes/notes_view.dart' show NoteNav;
 import '../ui/library/book_links.dart' show openBook;
 import 'reminders.dart';
@@ -65,7 +64,7 @@ abstract final class SystemNotifications {
       await android?.createNotificationChannel(AndroidNotificationChannel(
         _channel,
         tr('Reminders', 'Recordatorios'),
-        description: tr('Reminders for tasks, habits and notes', 'Avisos de tareas, hábitos y notas'),
+        description: tr('Reminders for tasks and notes', 'Avisos de tareas y notas'),
         importance: Importance.max,
       ));
       final launch = await _plugin.getNotificationAppLaunchDetails();
@@ -120,18 +119,16 @@ abstract final class SystemNotifications {
   static Future<void> _schedule(int id, Alert a) async {
     final payload = a.taskId != null
         ? 'task:${a.taskId}'
-        : a.habitId != null
-            ? 'habit:${a.habitId}'
-            : a.noteId != null
-                ? 'note:${a.noteId}'
-                : a.bookId != null
-                    ? 'book:${a.bookId}'
-                    : 'today';
+        : a.noteId != null
+            ? 'note:${a.noteId}'
+            : a.bookId != null
+                ? 'book:${a.bookId}'
+                : 'today';
     final details = NotificationDetails(
       android: AndroidNotificationDetails(
         _channel,
         tr('Reminders', 'Recordatorios'),
-        channelDescription: tr('Reminders for tasks, habits and notes', 'Avisos de tareas, hábitos y notas'),
+        channelDescription: tr('Reminders for tasks and notes', 'Avisos de tareas y notas'),
         importance: Importance.max,
         priority: Priority.high,
         icon: 'ic_stat_notify',
@@ -162,9 +159,6 @@ abstract final class SystemNotifications {
     final nav = Nav.instance;
     if (p.startsWith('task:')) {
       nav.open(p.substring(5));
-    } else if (p.startsWith('habit:')) {
-      nav.go(Dest.habits);
-      HabitNav.open.value = p.substring(6);
     } else if (p.startsWith('note:')) {
       nav.go(Dest.notes);
       NoteNav.instance.openNote(p.substring(5));

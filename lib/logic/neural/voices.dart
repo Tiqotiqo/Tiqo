@@ -1,6 +1,6 @@
 import '../../app/lang.dart';
 
-const _piper = 'https://huggingface.co/rhasspy/piper-voices/resolve/97f2183611472245675bc257b5849a85ad0e853e';
+const _packs = 'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper';
 
 class VoiceFile {
   const VoiceFile(this.url, this.size, this.sha256);
@@ -15,13 +15,15 @@ class Speaker {
 }
 
 class VoiceOffer {
-  const VoiceOffer({required this.id, required this.lang, required this.place, required this.model, required this.config, required this.licence, required this.credit, required this.speakers});
+  const VoiceOffer({required this.id, required this.lang, required this.place, required this.model, this.config, required this.licence, required this.credit, required this.speakers});
   final String id, lang, place, licence;
 
   final String credit;
-  final VoiceFile model, config;
+
+  final VoiceFile model;
+  final VoiceFile? config;
   final List<Speaker> speakers;
-  int get size => model.size + config.size;
+  int get size => model.size + (config?.size ?? 0);
 }
 
 List<VoiceOffer> get voiceOffers => [
@@ -29,8 +31,7 @@ List<VoiceOffer> get voiceOffers => [
     id: 'sharvard',
     lang: 'es',
     place: tr('Spain', 'España'),
-    model: const VoiceFile('$_piper/es/es_ES/sharvard/medium/es_ES-sharvard-medium.onnx', 76753841, '234dc4cf0fdb53ccb76b9b2c4d7ef1330364762674c1b78c1b62d8608c528a54'),
-    config: const VoiceFile('$_piper/es/es_ES/sharvard/medium/es_ES-sharvard-medium.onnx.json', 6160, 'c3d92a576c2fb5ac5120c9feeb6dd09e6577a564e20c75b91981ee1ceb441a90'),
+    model: const VoiceFile('$_packs-es_ES-sharvard-medium-int8.tar.bz2', 23477120, 'bf5507cbdedea650365bd6175b3164a8ecca5847533ddf97afcba9d76ea599d1'),
     licence: 'CC BY 3.0',
     credit: 'Sharvard Corpus, University of Edinburgh',
     speakers: [Speaker(1, tr('Woman', 'Mujer')), Speaker(0, tr('Man', 'Hombre'))],
@@ -39,8 +40,7 @@ List<VoiceOffer> get voiceOffers => [
     id: 'kristin',
     lang: 'en',
     place: tr('United States', 'Estados Unidos'),
-    model: const VoiceFile('$_piper/en/en_US/kristin/medium/en_US-kristin-medium.onnx', 63531379, '5849957f929cbf720c258f8458692d6103fff2f0e3d3b19c8259474bb06a18d4'),
-    config: const VoiceFile('$_piper/en/en_US/kristin/medium/en_US-kristin-medium.onnx.json', 4968, '5681426d4aead22195de70531eeeeddb46493cfaffc5764b2ea3db73428b651c'),
+    model: const VoiceFile('$_packs-en_US-kristin-medium-int8.tar.bz2', 20882061, '16289d7ee8e6b2311a0a0af6531a55f498f82499644a1bb6fddb991fe6fa950c'),
     licence: tr('public domain', 'dominio público'),
     credit: 'LibriVox',
     speakers: [Speaker(0, tr('Woman', 'Mujer'))],
@@ -49,8 +49,7 @@ List<VoiceOffer> get voiceOffers => [
     id: 'norman',
     lang: 'en',
     place: tr('United States', 'Estados Unidos'),
-    model: const VoiceFile('$_piper/en/en_US/norman/medium/en_US-norman-medium.onnx', 63531379, 'b9739443232a80a59c7d18810dd856899bf16a7964725f5ab81ea49b1351cb71'),
-    config: const VoiceFile('$_piper/en/en_US/norman/medium/en_US-norman-medium.onnx.json', 4968, '6c2db7f558a4a8deb9fe822583c1c5105f6c4e834dd0f9de8ad17a888ee9fe1d'),
+    model: const VoiceFile('$_packs-en_US-norman-medium-int8.tar.bz2', 20987233, 'cb481a514bc213ccf3899391c0f27fdcc4e4b814ec30496f28089a027b5aa01b'),
     licence: tr('public domain', 'dominio público'),
     credit: 'LibriVox',
     speakers: [Speaker(0, tr('Man', 'Hombre'))],

@@ -140,8 +140,6 @@ final List<AgentTool> agentTools = [
     'cards': _list('Cards, in Markdown', _str('A card'), max: 60),
     'links': _list('Arrows', _obj({'from': _str('Start of the card\'s text'), 'to': _str('Start of the card\'s text'), 'label': _str('Text on the arrow')}, ['from', 'to'])),
   }, req: ['board', 'cards']),
-  AgentTool('list_habits', tr('Look at habits', 'Mirar los hábitos'), 'Habits and whether they are done today.', {}, kind: ToolKind.read),
-  AgentTool('mark_habit', tr('Mark a habit', 'Marcar un hábito'), 'Marks a habit as done today.', {'habit': _str('Habit name')}, req: ['habit']),
 ];
 
 final _byName = {for (final t in agentTools) t.name: t};
@@ -495,7 +493,6 @@ String _runTool(String name, Map<String, dynamic> a) {
         (tr('Books', 'Libros'), v.books.values.map((b) => b.title).take(30).join(', ')),
         (tr('Databases', 'Bases de datos'), v.dbs.values.map((d) => d.name).join(', ')),
         (tr('Boards', 'Tableros'), v.boards.values.map((b) => b.title).join(', ')),
-        (tr('Habits', 'Hábitos'), s.habits.values.where((h) => !h.archived).map((h) => h.name).join(', ')),
         (tr('Countdowns', 'Cuentas atrás'), s.countdowns.values.map((c) => c.title).join(', ')),
       ];
       return row.map((r) => '${r.$1}: ${r.$2.isEmpty ? '-' : r.$2}').join('\n');
@@ -1048,13 +1045,6 @@ String _runTool(String name, Map<String, dynamic> a) {
     case 'add_to_board':
       return _toBoard(arg('board')!, strings('cards'), (a['links'] as List? ?? const []).cast<Map>());
 
-    case 'list_habits':
-      return s.habits.values.where((h) => !h.archived).map((h) => '${h.name}: ${h.doneOn(now) ? tr('done today', 'hecho hoy') : tr('pending', 'pendiente')}').join('\n').ifEmpty(tr('No habits.', 'No hay hábitos.'));
-
-    case 'mark_habit':
-      final h = _pick(s.habits.values.where((h) => !h.archived), arg('habit')!, (h) => h.name, 'habits', 'los hábitos');
-      s.habitTap(h, now, set: h.goal);
-      return 'Hecho: ${h.name}';
   }
   throw ToolError(tr('Unknown tool: $name', 'Herramienta desconocida: $name'));
 }
