@@ -3,9 +3,9 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import '../motion/calm_ticker.dart';
 import '../../app/tokens.dart';
 
 abstract final class AsciiMotion {
@@ -44,8 +44,8 @@ class AsciiField extends StatefulWidget {
   State<AsciiField> createState() => _AsciiFieldState();
 }
 
-class _AsciiFieldState extends State<AsciiField> with SingleTickerProviderStateMixin {
-  late final Ticker _ticker = createTicker(_tick);
+class _AsciiFieldState extends State<AsciiField> {
+  late final _ticker = CalmTicker(_tick);
   final _repaint = ValueNotifier<int>(0);
   final _rnd = math.Random(7);
   Duration _last = Duration.zero;
@@ -82,6 +82,7 @@ class _AsciiFieldState extends State<AsciiField> with SingleTickerProviderStateM
     super.didChangeDependencies();
     final still = (MediaQuery.maybeDisableAnimationsOf(context) ?? false) || !AsciiMotion.enabled;
     if (still && _ticker.isActive) _ticker.stop();
+    _ticker.awake = TickerMode.valuesOf(context).enabled;
     if (!still && !_ticker.isActive) _ticker.start();
   }
 
@@ -153,7 +154,7 @@ class _AsciiFieldState extends State<AsciiField> with SingleTickerProviderStateM
 
   void _tick(Duration now) {
     final dt = math.min(.1, (now - _last).inMicroseconds / 1e6);
-    if (dt < 1 / 31) return;
+    if (dt < .024) return;
     _last = now;
     _t += dt;
     if (_cols == 0) return;
@@ -454,8 +455,8 @@ class AsciiMark extends StatefulWidget {
   State<AsciiMark> createState() => _AsciiMarkState();
 }
 
-class _AsciiMarkState extends State<AsciiMark> with SingleTickerProviderStateMixin {
-  late final Ticker _ticker = createTicker(_tick);
+class _AsciiMarkState extends State<AsciiMark> {
+  late final _ticker = CalmTicker(_tick, rest: const Duration(milliseconds: 44));
   final _repaint = ValueNotifier<int>(0);
   int _frame = 0;
   Duration _last = Duration.zero;
@@ -475,6 +476,7 @@ class _AsciiMarkState extends State<AsciiMark> with SingleTickerProviderStateMix
     super.didChangeDependencies();
     final still = (MediaQuery.maybeDisableAnimationsOf(context) ?? false) || !AsciiMotion.enabled;
     if (still && _ticker.isActive) _ticker.stop();
+    _ticker.awake = TickerMode.valuesOf(context).enabled;
     if (!still && !_ticker.isActive) _ticker.start();
   }
 
@@ -493,7 +495,7 @@ class _AsciiMarkState extends State<AsciiMark> with SingleTickerProviderStateMix
   }
 
   void _tick(Duration now) {
-    if ((now - _last).inMilliseconds < 50) return;
+    if ((now - _last).inMilliseconds < 40) return;
     _last = now;
     _frame++;
     _repaint.value++;
