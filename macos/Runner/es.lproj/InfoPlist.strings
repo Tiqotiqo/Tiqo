@@ -1,0 +1,3 @@
+NSMicrophoneUsageDescription = "Tiqotiqo usa el micrófono para grabar notas de voz y para escucharte cuando hablas con Tiqo.";
+NSSpeechRecognitionUsageDescription = "Tiqotiqo pasa a texto lo que dices para que puedas hablar con Tiqo y dictar notas.";
+NSLocalNetworkUsageDescription = "Tiqotiqo usa tu red local solo para llegar a los servidores que tú configures, como tu propia IA.";
