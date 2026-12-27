@@ -1,0 +1,6 @@
+NSMicrophoneUsageDescription = "Tiqotiqo uses the microphone to record voice notes and to listen when you talk to Tiqo.";
+NSSpeechRecognitionUsageDescription = "Tiqotiqo turns what you say into text so you can talk to Tiqo and dictate notes.";
+NSPhotoLibraryUsageDescription = "Tiqotiqo opens your photos only when you pick one for a note or a task.";
+NSPhotoLibraryAddUsageDescription = "Tiqotiqo saves an image to your photos only when you ask it to.";
+NSCameraUsageDescription = "Tiqotiqo uses the camera only when you take a photo for a note or a task.";
+NSLocalNetworkUsageDescription = "Tiqotiqo connects to your local network only to reach servers you set up yourself, such as your own AI.";
