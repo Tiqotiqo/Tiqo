@@ -75,7 +75,7 @@ class FrameTool implements Tool {
     final assignResults = <ToolResult>[];
     for (final existing in context.scene.activeElements) {
       if (existing is FrameElement) continue;
-      if (existing.frameId != null) continue;
+      if (existing.frameId != null) continue; // already in a frame
       if (FrameUtils.isInsideFrame(existing, element)) {
         assignResults.add(
           UpdateElementResult(existing.copyWith(frameId: element.id.value)),

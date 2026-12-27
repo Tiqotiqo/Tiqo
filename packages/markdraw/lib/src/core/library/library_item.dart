@@ -8,8 +8,8 @@ import '../elements/image_file.dart';
 class LibraryItem {
   final String id;
   final String name;
-  final String status;
-  final int created;
+  final String status; // 'published' | 'unpublished'
+  final int created; // epoch ms
   final List<Element> elements;
   final Map<String, ImageFile> files;
 

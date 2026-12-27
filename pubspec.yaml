@@ -1,7 +1,7 @@
 name: tiqo
-description: "Tiqotiqo: tareas, calendario, habitos y Focus. Offline-first."
+description: "Tiqotiqo: tareas, calendario y Focus. Offline-first."
 publish_to: 'none'
-version: 0.1.0+1
+version: 0.2.0+2
 
 environment:
   sdk: ^3.9.2
@@ -66,9 +66,10 @@ flutter:
     - assets/brand/
     - assets/focus/
     - assets/art/
+    - path: assets/art4k/
+      platforms: [linux, windows, macos]
     - assets/empty/
   shaders:
-    - shaders/sky.frag
     - shaders/painting.frag
   fonts:
     - family: Geist

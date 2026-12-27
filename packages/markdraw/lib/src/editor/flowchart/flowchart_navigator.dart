@@ -79,7 +79,7 @@ class FlowchartNavigator {
       }
     }
 
-    return null;
+    return null; // dead end
   }
 
   /// Reset all navigation state.

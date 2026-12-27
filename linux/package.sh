@@ -20,8 +20,8 @@ cat > "$out/AppDir/$id.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=Tiqotiqo
-Comment=Tasks, calendar, habits, Focus, notes and studies
-Comment[es]=Tareas, calendario, hábitos, Focus, notas y estudios
+Comment=Tasks, calendar, Focus, notes and studies
+Comment[es]=Tareas, calendario, Focus, notas y estudios
 Exec=tiqo %U
 Icon=$id
 Terminal=false

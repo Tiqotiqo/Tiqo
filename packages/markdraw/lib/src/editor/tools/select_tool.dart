@@ -61,8 +61,8 @@ class SelectTool implements Tool {
   List<SnapLine> _activeSnapLines = const [];
 
   // Snap-to-close constants for non-arrow line endpoints
-  static const _closeThreshold = 10.0;
-  static const _defaultPolygonFill = '#a5d8ff';
+  static const _closeThreshold = 10.0; // matching LineTool
+  static const _defaultPolygonFill = '#a5d8ff'; // Excalidraw default
 
   @override
   ToolType get type => ToolType.select;
@@ -228,7 +228,7 @@ class SelectTool implements Tool {
       _DragMode.dragPoint => _applyPointDrag(point, context),
       _DragMode.dragSegment => _applySegmentDrag(point, context),
       _DragMode.move => _applyMove(point, context),
-      _DragMode.marquee => null,
+      _DragMode.marquee => null, // Marquee is overlay-only during drag
       _DragMode.none => null,
     };
   }
@@ -1098,7 +1098,7 @@ class SelectTool implements Tool {
 
     // Shift snaps to 15° increments
     if (_shiftDown) {
-      const snap = math.pi / 12;
+      const snap = math.pi / 12; // 15°
       delta = (delta / snap).roundToDouble() * snap;
     }
 

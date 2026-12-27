@@ -79,7 +79,7 @@ class DocumentParser {
           sketchLines.add(lines[i]);
           i++;
         }
-        if (i < lines.length) i++;
+        if (i < lines.length) i++; // skip closing ```
 
         // Extract @name directive
         sketchName ??= _extractDirective(sketchLines, 'name');
@@ -127,7 +127,7 @@ class DocumentParser {
           }
           i++;
         }
-        if (i < lines.length) i++;
+        if (i < lines.length) i++; // skip closing ```
       } else {
         if (proseBuffer.isNotEmpty) proseBuffer.write('\n');
         proseBuffer.write(lines[i]);
@@ -234,9 +234,9 @@ class DocumentParser {
         final keyword = labelMatch.group(1)!;
         final before = labelMatch.group(
           2,
-        )!;
+        )!; // props before the label (may be empty)
         final label = labelMatch.group(3)!;
-        final after = labelMatch.group(4)!;
+        final after = labelMatch.group(4)!; // props after the label
 
         // Parse the shape without the label
         final shapeLine = '$keyword $before$after';
