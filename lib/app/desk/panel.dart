@@ -10,7 +10,6 @@ import '../../logic/reminders.dart';
 import '../../mobile/m_kit.dart' show MTick;
 import '../../ui/common.dart' show fmtTime, haptic;
 import '../../ui/focus/focus_view.dart';
-import '../../ui/glyph.dart';
 import '../../ui/common.dart' show EdgeFade;
 import '../icons.dart';
 import '../lang.dart';
@@ -173,11 +172,10 @@ class _TodayTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    final now = DateTime.now(), today = dateOnly(now);
-    final habits = habitsToday(s);
+    final now = DateTime.now();
     final tasks = todayTasks(s);
     final done = doneToday(s);
-    final total = done + tasks.length + habits.where((h) => !h.doneOn(today)).length;
+    final total = done + tasks.length;
     final all = total > 0 && done == total;
     final items = dayItems(s, now);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -195,18 +193,7 @@ class _TodayTab extends StatelessWidget {
       SizedBox(
         height: 26,
         child: Row(children: [
-          Expanded(
-            child: Row(children: [
-              for (final h in habits.take(3)) Flexible(child: _HabitTick(habit: h)),
-              if (habits.length > 3)
-                IslHover(
-                  onTap: () => onOpen(null, Dest.habits),
-                  label: tr('${habits.length - 3} more habits', '${habits.length - 3} hábitos más'),
-                  builder: (h) => Text('+${habits.length - 3}', style: islText(Fs.sm, color: h ? Isl.text : Isl.muted)),
-                ),
-            ]),
-          ),
-          const SizedBox(width: Sp.md),
+          const Spacer(),
           Text(all ? tr('All done', 'Todo hecho') : (total == 0 ? tr('Free day', 'Día libre') : tr('$done of $total done', '$done de $total hechas')), style: islText(Fs.sm, color: all ? Isl.text : Isl.muted)),
         ]),
       ),
@@ -262,7 +249,7 @@ class _AlertLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final a = alert, r = Reminders.instance;
-    final can = a.taskId != null || a.habitId != null || a.noteId != null || a.bookId != null;
+    final can = a.taskId != null || a.noteId != null || a.bookId != null;
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Expanded(child: IslHead(over: a.body.isEmpty ? fmtTime(a.at) : a.body, title: a.title, color: Dk.amber)),
       const SizedBox(width: Sp.lg),
@@ -324,37 +311,6 @@ class _DayLine extends StatelessWidget {
               Positioned(left: x(h.toDouble()), top: 27, child: Text('$h', style: islText(Fs.xxs, color: Isl.faint, w: FontWeight.w600))),
         ]);
       });
-}
-
-class _HabitTick extends StatelessWidget {
-  const _HabitTick({required this.habit});
-  final Habit habit;
-
-  @override
-  Widget build(BuildContext context) {
-    final h = habit, today = dateOnly(DateTime.now());
-    final done = h.doneOn(today);
-    return IslHover(
-      label: h.name,
-      onTap: () {
-        haptic();
-        AppState.instance.habitTap(h, today);
-      },
-      builder: (over) => Padding(
-        padding: const EdgeInsets.only(right: Sp.lg),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          AnimatedSwitcher(
-            duration: Isl.still ? Duration.zero : Mo.base,
-            child: done
-                ? MTick(key: const ValueKey('d'), size: 16, color: Isl.text)
-                : KeyedSubtree(key: const ValueKey('o'), child: h.emoji.isNotEmpty ? Glyph(h.emoji, size: 16, color: over ? Isl.text : Isl.muted) : Icon(IcF.flame, size: 16, color: over ? Isl.text : Isl.muted)),
-          ),
-          const SizedBox(width: 6),
-          Flexible(child: Text(h.goal > 1 && !done ? '${h.name} ${h.countOn(today)}/${h.goal}' : h.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: islText(Fs.sm, color: over ? Isl.text : (done ? Isl.faint : Isl.muted)))),
-        ]),
-      ),
-    );
-  }
 }
 
 class _TasksTab extends StatefulWidget {

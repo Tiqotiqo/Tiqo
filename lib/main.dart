@@ -10,7 +10,6 @@ import 'package:flutter/rendering.dart';
 import 'dart:ui' show ImageByteFormat;
 import 'package:flutter/material.dart';
 import 'ui/settings/settings_view.dart';
-import 'ui/habits/habits_view.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
@@ -160,11 +159,6 @@ Future<void> main([List<String> args = const []]) async {
     if (a == '--task' && kDebugMode) {
       final t = state.tasks.values.where((t) => t.isOpen).firstOrNull;
       if (t != null) Nav.instance.openTask = t.id;
-    }
-    if (a == '--new-habit' && kDebugMode) HabitNav.debugNew = true;
-    if (a.startsWith('--habit=') && kDebugMode) {
-      HabitNav.open.value = state.habits.values.where((x) => x.name == a.substring(8)).firstOrNull?.id;
-      Nav.instance.go(Dest.habits);
     }
     if (a == '--new-subject' && kDebugMode) {
       StudyNav.debugNew = true;

@@ -97,7 +97,7 @@ class _AppIslandState extends State<AppIsland> with TickerProviderStateMixin {
   _Item? _pick() {
     final a = _r.pending.firstOrNull;
     if (a != null) {
-      final can = a.taskId != null || a.habitId != null || a.noteId != null || a.bookId != null;
+      final can = a.taskId != null || a.noteId != null || a.bookId != null;
       return _Item(
         id: a.key,
         icon: alertIcon(a),

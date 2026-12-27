@@ -257,7 +257,7 @@ class _DeskIslandState extends State<DeskIsland> with TickerProviderStateMixin {
     final r = Reminders.instance;
     final s = AppState.instance;
     final t = s.tasks[a.taskId];
-    final can = a.taskId != null || a.habitId != null || a.noteId != null || a.bookId != null;
+    final can = a.taskId != null || a.noteId != null || a.bookId != null;
     return _Notice(
       id: a.key,
       alert: a,
@@ -716,8 +716,7 @@ class _PillFace extends StatelessWidget {
         trail = Text(l.alert == null ? '' : fmtTime(l.alert!.at), style: islText(Fs.sm, color: Isl.muted));
       case null:
         final done = doneToday(s);
-        final today = dateOnly(now);
-        final left = todayTasks(s, now).length + habitsToday(s).where((h) => !h.doneOn(today)).length;
+        final left = todayTasks(s, now).length;
         final all = left == 0 && done > 0;
         lead = Text(fmtTime(now), style: islText(Fs.sm, w: FontWeight.w700));
         title = toBeginningOfSentenceCase(DateFormat('EEE d', Lang.code).format(now));

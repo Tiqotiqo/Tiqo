@@ -26,7 +26,6 @@ final destIcons = {
   Dest.upcoming: (Ic.calendarRange, tr('Upcoming', 'Próximos')),
   Dest.calendar: (Ic.calendarDays, tr('Calendar', 'Calendario')),
   Dest.tasks: (Ic.squareCheck, tr('Tasks', 'Tareas')),
-  Dest.habits: (Ic.flame, tr('Habits', 'Hábitos')),
   Dest.board: (Ic.board, tr('Canvas', 'Tablero')),
   Dest.focus: (Ic.timer, 'Focus'),
   Dest.matrix: (Ic.layoutGrid, tr('Matrix', 'Matriz')),
@@ -54,7 +53,6 @@ List<SmartList> panelViews(AppState s) => [
 
 class PanelCounts {
   PanelCounts(AppState s) : day = dateOnly(DateTime.now()) {
-    final now = DateTime.now();
     for (final t in s.tasks.values) {
       if (t.template || t.deletedAt != null) continue;
       if (t.isDone && t.completedAt != null && dateOnly(t.completedAt!) == day) doneToday++;
@@ -73,9 +71,6 @@ class PanelCounts {
         }
       }
     }
-    for (final h in s.habits.values) {
-      if (!h.archived && h.scheduledOn(now) && !h.doneOn(now)) habitsDue++;
-    }
   }
 
   final DateTime day;
@@ -83,7 +78,6 @@ class PanelCounts {
   final Map<String, int> tags = {};
   int inbox = 0;
   int doneToday = 0;
-  int habitsDue = 0;
 
   int list(String id) => lists[id] ?? 0;
   int tag(String t) => tags[t] ?? 0;

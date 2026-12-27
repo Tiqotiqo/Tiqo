@@ -20,17 +20,6 @@ import 'veil_map.dart';
 
 bool get systemGlassSupported => !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
 
-class BackdropKind {
-  const BackdropKind(this.id, this.name, this.sky);
-  final String id;
-  final String name;
-  final int sky;
-}
-
-final skies = [
-  BackdropKind('launch', tr('Liftoff', 'Despegue'), 0),
-];
-
 class Painting {
   const Painting(this.id, this.name, this.author);
   final String id;
@@ -38,6 +27,8 @@ class Painting {
   final String author;
   String get kind => 'art:$id';
   String get asset => 'assets/art/$id.webp';
+
+  String get large => 'assets/art4k/$id.webp';
 }
 
 List<Painting> get paintings => [
@@ -55,7 +46,6 @@ class Wallpaper extends ChangeNotifier {
   Wallpaper._();
   static final instance = Wallpaper._();
 
-  ui.FragmentProgram? skyProgram;
   ui.Image? image;
   Color? autoAccent;
   double lum = .3;
@@ -82,8 +72,8 @@ class Wallpaper extends ChangeNotifier {
     if (_lost) return 'solid';
     final k = _s.setting<String>('backdrop', '');
     if (k.isEmpty) return 'solid';
-    if (k == 'cosmos' || k == 'pastel') return 'launch';
-    if ((k == 'desktop' || k == 'mica' || k == 'acrylic') && !systemGlassSupported && !(k == 'desktop' && desktopPath != null)) return 'launch';
+    if (const {'cosmos', 'pastel', 'launch'}.contains(k)) return 'solid';
+    if ((k == 'desktop' || k == 'mica' || k == 'acrylic') && !systemGlassSupported && !(k == 'desktop' && desktopPath != null)) return 'solid';
     if (k.startsWith('art:') && !paintings.any((p) => p.kind == k)) return 'solid';
     return k;
   }
@@ -93,8 +83,8 @@ class Wallpaper extends ChangeNotifier {
   bool get active => WindowGlass.on || kind != 'solid';
 
   bool get picture => active && !system;
-  double get show => _s.setting('bdShow', .5);
-  double get soft => _s.setting('bdSoft', 4.0);
+  double get show => _s.setting('bdShow', 1.0);
+  double get soft => _s.setting('bdSoft', 0.0);
   ui.Image? get shown => soft > 0 ? _soft ?? image : image;
   bool get hasImage => image != null && !system;
 
@@ -134,10 +124,7 @@ class Wallpaper extends ChangeNotifier {
 
   Future<void>? _toolsReady;
 
-  Future<void> _tools() => _toolsReady ??= Zone.root.run<Future<void>>(() => Future.wait([
-        ui.FragmentProgram.fromAsset('shaders/sky.frag').then<void>((p) => skyProgram = p).catchError((_) {}),
-        Hive.openBox('blobs').then<void>((b) => _blobs = b).catchError((_) {}),
-      ]));
+  Future<void> _tools() => _toolsReady ??= Zone.root.run<Future<void>>(() => Hive.openBox('blobs').then<void>((b) => _blobs = b).catchError((_) {}));
 
   Future<void> _load() async {
     if (active) await _tools();
@@ -158,15 +145,18 @@ class Wallpaper extends ChangeNotifier {
       }
     } else if (k.startsWith('art:')) {
       try {
-        final b = await rootBundle.load(paintings.firstWhere((p) => p.kind == k).asset);
+        final p = paintings.firstWhere((p) => p.kind == k);
+        ByteData b;
+        try {
+          b = await rootBundle.load(p.large);
+        } catch (_) {
+          b = await rootBundle.load(p.asset);
+        }
         img = await _decode(b.buffer.asUint8List(b.offsetInBytes, b.lengthInBytes));
       } catch (_) {}
     } else if (k == 'custom') {
       final bytes = _blobs?.get('wallpaper');
       img = bytes is Uint8List ? await _decode(bytes) : null;
-    } else {
-      final sky = skies.where((x) => x.id == k).firstOrNull;
-      if (sky != null) img = await renderSky(sky.sky, const Size(1920, 1200));
     }
     if (gen != _loadGen) return;
     final seen = img ?? (system && desktopPath != null ? await _decodeFile(desktopPath!, width: 320) : null);
@@ -221,7 +211,7 @@ class Wallpaper extends ChangeNotifier {
 
   static Future<(ui.Image, VeilMap?)?> _blurred(ui.Image img, double v) async {
     try {
-      final k = min(1.0, 960 / img.width);
+      final k = min(1.0, 1920 / img.width);
       final size = Size(img.width * k, img.height * k);
       final rec = ui.PictureRecorder();
       Canvas(rec).drawImageRect(
@@ -230,7 +220,7 @@ class Wallpaper extends ChangeNotifier {
         Offset.zero & size,
         Paint()
           ..filterQuality = FilterQuality.medium
-          ..imageFilter = ui.ImageFilter.blur(sigmaX: v * .6, sigmaY: v * .6, tileMode: TileMode.clamp),
+          ..imageFilter = ui.ImageFilter.blur(sigmaX: v * 1.2, sigmaY: v * 1.2, tileMode: TileMode.clamp),
       );
       final pic = rec.endRecording();
       final out = await pic.toImage(size.width.round(), size.height.round());
@@ -294,20 +284,6 @@ class Wallpaper extends ChangeNotifier {
     } catch (_) {}
   }
 
-  Future<ui.Image?> renderSky(int kind, Size size) async {
-    await _tools();
-    final prog = skyProgram;
-    if (prog == null) return null;
-    final rec = ui.PictureRecorder();
-    final c = Canvas(rec);
-    final sh = prog.fragmentShader()
-      ..setFloat(0, size.width)
-      ..setFloat(1, size.height)
-      ..setFloat(2, kind.toDouble());
-    c.drawRect(Offset.zero & size, Paint()..shader = sh);
-    return rec.endRecording().toImage(size.width.round(), size.height.round());
-  }
-
   Future<Color?> _dominant(ui.Image img) async {
     try {
       const w = 96, h = 60;
@@ -365,7 +341,7 @@ class Wallpaper extends ChangeNotifier {
     } catch (_) {}
   }
 
-  Future<ui.Image?> _decode(Uint8List bytes, {int width = 2560}) async {
+  Future<ui.Image?> _decode(Uint8List bytes, {int width = 3840}) async {
     try {
       final codec = await ui.instantiateImageCodec(bytes, targetWidth: width, allowUpscaling: false);
       return (await codec.getNextFrame()).image;
@@ -374,7 +350,7 @@ class Wallpaper extends ChangeNotifier {
     }
   }
 
-  Future<ui.Image?> _decodeFile(String path, {int width = 2560}) async {
+  Future<ui.Image?> _decodeFile(String path, {int width = 3840}) async {
     try {
       final bytes = await readFileBytes(path);
       return bytes == null ? null : _decode(bytes, width: width);
@@ -404,7 +380,7 @@ class Wallpaper extends ChangeNotifier {
     return true;
   }
 
-  Future<void> toggleDark() => setKind(kind == 'solid' ? _s.setting<String>('backdropPrev', 'launch') : 'solid');
+  Future<void> toggleDark() => setKind(kind == 'solid' ? _s.setting<String>('backdropPrev', paintings.first.kind) : 'solid');
 
   Future<void> refreshDesktop() async {
     try {

@@ -61,7 +61,10 @@ class LookCurtainState extends State<LookCurtain> with SingleTickerProviderState
     });
     old?.dispose();
     _c.duration = reduceMotion ? Mo.fast : (_from == null ? Mo.panel : const Duration(milliseconds: 520));
-    _c.forward(from: 0);
+    _c.value = 0;
+    WidgetsBinding.instance.addPostFrameCallback((_) => WidgetsBinding.instance
+      ..addPostFrameCallback((_) => mounted && _was == shot ? _c.forward(from: 0) : null)
+      ..ensureVisualUpdate());
   }
 
   @override

@@ -23,7 +23,7 @@ abstract final class WindowGlass {
   static double get card => _least(C.s1);
 
   static double _least(Color veil) {
-    final a = veilOver(C.light ? const Color(0xFF000000) : const Color(0xFFFFFFFF), veil, _mode == GlassMode.clear ? (C.light ? .68 : .34) : (C.light ? .8 : .255), light: C.light);
+    final a = veilOver(C.light ? const Color(0xFF000000) : const Color(0xFFFFFFFF), veil, _mode == GlassMode.clear ? (C.light ? .68 : .34) : (C.light ? .89 : .165), light: C.light);
     return (a + .01).clamp(0.0, .97);
   }
 

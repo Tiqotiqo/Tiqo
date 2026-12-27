@@ -70,15 +70,9 @@ List<Task> todayTasks(AppState s, [DateTime? at]) {
     });
 }
 
-List<Habit> habitsToday(AppState s) {
-  final today = dateOnly(DateTime.now());
-  return s.habits.values.where((h) => !h.archived && h.scheduledOn(today)).toList()..sort((a, b) => a.order.compareTo(b.order));
-}
-
 int doneToday(AppState s) {
   final today = dateOnly(DateTime.now());
-  return s.tasks.values.where((t) => t.isDone && t.deletedAt == null && t.completedAt != null && dateOnly(t.completedAt!) == today).length +
-      habitsToday(s).where((h) => h.doneOn(today)).length;
+  return s.tasks.values.where((t) => t.isDone && t.deletedAt == null && t.completedAt != null && dateOnly(t.completedAt!) == today).length;
 }
 
 List<DayItem> dayItems(AppState s, DateTime now) {
@@ -136,15 +130,13 @@ List<Live> liveNow(AppState s, FocusController f, DateTime now, {List<Alert>? al
   ];
 }
 
-IconData alertIcon(Alert a) => a.habitId != null
-    ? IcF.flame
-    : a.noteId != null
-        ? IcF.fileText
-        : a.bookId != null
-            ? IcF.book
-            : a.subjectId != null
-                ? IcF.notebook
-                : IcF.bell;
+IconData alertIcon(Alert a) => a.noteId != null
+    ? IcF.fileText
+    : a.bookId != null
+        ? IcF.book
+        : a.subjectId != null
+            ? IcF.notebook
+            : IcF.bell;
 
 String shortSpan(int minutes) {
   if (minutes < 60) return '${minutes < 0 ? 0 : minutes} min';

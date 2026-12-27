@@ -56,7 +56,6 @@ final _groups = [
     _RailItem(Dest.data, Ic.database, IcF.database, tr('Databases', 'Bases de datos')),
   ],
   [
-    _RailItem(Dest.habits, Ic.flame, IcF.flame, tr('Habits', 'Hábitos')),
     _RailItem(Dest.focus, Ic.timer, IcF.timer, 'Focus'),
     _RailItem(Dest.matrix, Ic.layoutGrid, IcF.layoutGrid, tr('Matrix', 'Matriz')),
     _RailItem(Dest.countdowns, Ic.hourglass, IcF.hourglass, tr('Countdowns', 'Cuentas atrás')),
@@ -96,13 +95,11 @@ class Rail extends StatelessWidget {
   Widget build(BuildContext context) {
     final nav = context.watch<Nav>();
     final focusRunning = context.select<FocusController, bool>((f) => f.running);
-    final (badgesOn, todayDot, habitDot, frame, _) = context.select<AppState, (bool, bool, bool, String, String)>((s) {
+    final (badgesOn, todayDot, frame, _) = context.select<AppState, (bool, bool, String, String)>((s) {
       final on = s.setting('railBadges', true);
-      final now = DateTime.now();
       return (
         on,
         on && s.countFor(const Sel.smart(SmartList.today)) > 0,
-        on && s.habits.values.any((h) => !h.archived && h.scheduledOn(now) && !h.doneOn(now)),
         s.setting('frame', 'cards').toString(),
         s.setting<String>('offDests', ''),
       );
@@ -112,7 +109,6 @@ class Rail extends StatelessWidget {
       final on = nav.dest == it.dest;
       final badge = badgesOn && switch (it.dest) {
         Dest.today => todayDot,
-        Dest.habits => habitDot,
         Dest.focus => focusRunning,
         _ => false,
       };
