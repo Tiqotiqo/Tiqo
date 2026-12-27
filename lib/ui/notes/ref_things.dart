@@ -19,7 +19,6 @@ import '../dots.dart' show pigment;
 import '../files/file_face.dart';
 import '../files/file_kind.dart';
 import '../files/files_view.dart' show FilesNav;
-import '../habits/habits_view.dart' show HabitNav;
 import '../kit.dart';
 import '../library/book_links.dart' show openBook;
 import '../library/library_view.dart' show BookCover, bookName, bookStatusLabel;
@@ -45,7 +44,6 @@ const refCatalog = <RefKind>[
   RefKind('board', Ic.board, 'Canvas', 'Tablero', 'canvas board tablero whiteboard pizarra mapa', Dest.board),
   RefKind('task', Ic.circleCheck, 'Task with a date', 'Tarea con fecha', 'task tarea date fecha due entrega deadline homework deberes recordatorio', Dest.tasks),
   RefKind('list', Ic.list, 'Task list', 'Lista de tareas', 'list lista tareas tasks compra', Dest.tasks),
-  RefKind('habit', Ic.flame, 'Habit', 'Hábito', 'habit habito streak racha rutina routine', Dest.habits),
   RefKind('subject', Ic.student, 'Subject', 'Asignatura', 'subject asignatura materia curso course', Dest.study),
   RefKind('exam', Ic.flag, 'Exam', 'Examen', 'exam examen test parcial final prueba', Dest.study),
   RefKind('cards', Ic.cards, 'Flashcard deck', 'Mazo de tarjetas', 'cards deck tarjetas mazo repaso flashcards', Dest.study),
@@ -63,7 +61,7 @@ const refCatalog = <RefKind>[
 RefKind? refKindOf(String? kind) => refCatalog.where((k) => k.kind == kind).firstOrNull;
 
 class RefThing {
-  const RefThing(this.kind, this.id, this.name, {this.folder = '', this.fact = '', required this.color, required this.open, this.part = 0, this.marks = const [], this.value, this.search = ''});
+  const RefThing(this.kind, this.id, this.name, {this.folder = '', this.fact = '', required this.color, required this.open, this.part = 0, this.value, this.search = ''});
   final String kind, id, name;
 
   final String folder;
@@ -72,7 +70,6 @@ class RefThing {
   final Color color;
   final void Function(BuildContext context) open;
   final double part;
-  final List<bool> marks;
   final Object? value;
   final String search;
 
@@ -106,7 +103,7 @@ void _subject(Subject s, [String? tab]) {
 }
 
 RefThing? refThing(String kind, String id) {
-  final v = Vault.instance, s = AppState.instance, nav = Nav.instance, now = DateTime.now(), today = dateOnly(now);
+  final v = Vault.instance, s = AppState.instance, nav = Nav.instance, now = DateTime.now();
   switch (kind) {
     case 'book':
       final b = v.books[id];
@@ -135,14 +132,6 @@ RefThing? refThing(String kind, String id) {
       if (l == null || l.archived) return null;
       final all = s.tasks.values.where((t) => t.listId == id && !t.inTrash && t.parentId == null), left = all.where((t) => t.isOpen).length;
       return RefThing(kind, id, _named(l.name), folder: l.folder ?? '', fact: all.isEmpty ? tr('empty', 'vacía') : left == 0 ? tr('all done', 'todo hecho') : tr('$left to do', '$left por hacer'), color: pigment(Color(l.color)), part: all.isEmpty ? 0 : 1 - left / all.length, open: (_) => nav.select(Sel.list(id)));
-    case 'habit':
-      final h = s.habits[id];
-      if (h == null || h.archived) return null;
-      final n = h.currentStreak(today);
-      return RefThing(kind, id, _named(h.name), fact: n == 0 ? tr('starts today', 'empieza hoy') : tr('$n ${n == 1 ? 'day' : 'days'} in a row', n == 1 ? '1 día' : '$n días seguidos'), color: pigment(Color(h.color)), marks: [for (var i = 6; i >= 0; i--) h.doneOn(addDays(today, -i))], open: (_) {
-        HabitNav.open.value = id;
-        nav.go(Dest.habits);
-      });
     case 'subject':
       final x = v.subjects[id];
       if (x == null) return null;
@@ -215,7 +204,7 @@ RefThing? refThing(String kind, String id) {
     case 'focus':
       final f = s.sessions[id];
       if (f == null) return null;
-      final what = v.subjects[f.subjectId]?.name ?? s.tasks[f.taskId]?.title ?? s.habits[f.habitId]?.name ?? f.note;
+      final what = v.subjects[f.subjectId]?.name ?? s.tasks[f.taskId]?.title ?? f.note;
       return RefThing(kind, id, what.trim().isEmpty ? tr('Focus', 'Focus') : what.trim(), fact: '${f.minutes} min, ${_day(f.start)}', color: pigment(Color(v.subjects[f.subjectId]?.color ?? 0xFFF2675A)), part: (f.minutes / 60).clamp(0, 1), open: (_) => nav.go(Dest.focus));
   }
   return null;
@@ -230,7 +219,6 @@ List<RefThing> refChoices(String kind, {String? not}) {
     'board' => [for (final b in late(v.boards.values, (b) => b.updated)) b.id],
     'task' => [for (final t in late(s.tasks.values.where((t) => t.isOpen && !t.inTrash && !t.template && t.title.trim().isNotEmpty), (t) => t.updatedAt).take(60)) t.id],
     'list' => [for (final l in s.activeLists) l.id],
-    'habit' => [for (final h in s.habits.values.where((h) => !h.archived).toList()..sort((a, b) => a.order.compareTo(b.order))) h.id],
     'subject' => [for (final x in v.subjects.values) x.id],
     'exam' => [
         for (final (_, e) in [for (final x in v.subjects.values) for (final e in x.exams) if (!e.date.isBefore(today)) (x, e)]..sort((a, b) => a.$2.date.compareTo(b.$2.date))) e.id,
@@ -281,7 +269,7 @@ class RefFace extends StatelessWidget {
     return SizedBox(
       width: width,
       height: height,
-      child: CustomPaint(painter: RefArt(t.kind, t.color, seed: t.id.hashCode & 0xffff, part: t.part, marks: t.marks, light: C.light)),
+      child: CustomPaint(painter: RefArt(t.kind, t.color, seed: t.id.hashCode & 0xffff, part: t.part, light: C.light)),
     );
   }
 }

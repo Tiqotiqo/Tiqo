@@ -22,8 +22,6 @@ void openAlert(Alert a) {
   final nav = Nav.instance;
   if (a.taskId != null) {
     nav.open(a.taskId);
-  } else if (a.habitId != null) {
-    nav.go(Dest.habits);
   } else if (a.noteId != null) {
     NoteNav.instance.openNote(a.noteId);
     nav.go(Dest.notes);
@@ -91,7 +89,7 @@ class _AlertLayerState extends State<AlertLayer> {
     if (n > _seen && AppState.instance.setting('systemNotify', true) && !DeskIslandHost.showing) {
       for (final a in pending.skip(_seen)) {
         _notified.add(a.key);
-        NativeWindow.notify(a.title, a.body, key: a.key, actions: a.taskId != null || a.habitId != null || a.noteId != null || a.bookId != null);
+        NativeWindow.notify(a.title, a.body, key: a.key, actions: a.taskId != null || a.noteId != null || a.bookId != null);
       }
     }
     final live = {for (final a in pending) a.key};
@@ -204,7 +202,7 @@ class _AlertCard extends StatelessWidget {
               height: 32,
               alignment: Alignment.center,
               decoration: BoxDecoration(color: C.s7, shape: BoxShape.circle),
-              child: Icon(alert.habitId != null ? Ic.flame : Ic.bell, size: 16, color: C.amber),
+              child: Icon(Ic.bell, size: 16, color: C.amber),
             ),
             const SizedBox(width: Sp.md),
             Expanded(
@@ -238,11 +236,6 @@ class _AlertCard extends StatelessWidget {
                   Nav.instance.open(alert.taskId);
                   r.dismiss(alert);
                 }),
-              if (alert.habitId != null)
-                Btn(tr('View', 'Ver'), ghost: true, dense: true, onTap: () {
-                  Nav.instance.go(Dest.habits);
-                  r.dismiss(alert);
-                }),
               if (alert.noteId != null)
                 Btn(tr('Open note', 'Abrir nota'), ghost: true, dense: true, onTap: () {
                   NoteNav.instance.openNote(alert.noteId);
@@ -265,7 +258,7 @@ class _AlertCard extends StatelessWidget {
                   openBook(alert.bookId!);
                   r.dismiss(alert);
                 }),
-              if (alert.taskId != null || alert.habitId != null || alert.noteId != null || alert.bookId != null)
+              if (alert.taskId != null || alert.noteId != null || alert.bookId != null)
                 Btn(alert.bookId != null ? tr('I read today', 'Hoy he leído') : tr('Done', 'Hecho'), icon: Ic.check, primary: true, dense: true, onTap: () => r.done(alert)),
                 ]),
               ),

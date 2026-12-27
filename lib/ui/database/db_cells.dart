@@ -559,5 +559,5 @@ Future<void> editTags(BuildContext context, Database db, DbProp p, DbRow r) asyn
       );
     }),
   );
-  add.dispose();
+  Future.delayed(Mo.slow + const Duration(milliseconds: 200), add.dispose);
 }

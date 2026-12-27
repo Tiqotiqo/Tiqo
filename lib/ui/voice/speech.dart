@@ -214,7 +214,13 @@ abstract final class TiqoVoice {
     } else {
       final (cmd, args, pipe) = Platform.isWindows ? ('powershell.exe', windowsArgs(voice, rate: rate), true) : linuxCall((await _linux())!, voice, text, rate: rate);
       if (me != _turn) return false;
-      final p = _p = await Process.start(cmd, args);
+      final p = await Process.start(cmd, args);
+      if (me != _turn) {
+        p.kill();
+        if (cmd == 'spd-say') unawaited(Process.run('spd-say', const ['-S']).then((_) {}, onError: (_) {}));
+        return false;
+      }
+      _p = p;
       unawaited(p.stdout.drain<void>());
       unawaited(p.stderr.drain<void>());
       if (pipe) {
@@ -258,7 +264,7 @@ abstract final class TiqoVoice {
     _p = null;
     if (p != null) {
       p.kill();
-      if (_tool == 'spd-say') unawaited(Process.run('spd-say', ['--stop']).then((_) {}, onError: (_) {}));
+      if (_tool == 'spd-say') unawaited(Process.run('spd-say', const ['-S']).then((_) {}, onError: (_) {}));
     }
     final w = _wait;
     _wait = null;

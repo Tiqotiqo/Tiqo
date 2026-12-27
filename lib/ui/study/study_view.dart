@@ -220,7 +220,7 @@ IconData subjectIcon(Subject s) => subjectIcons[s.icon] ?? glyphIcon(s.icon) ?? 
 String _slug(Subject s) => subjectSlug(s);
 String _hm(int m) => '${m ~/ 60}:${(m % 60).toString().padLeft(2, '0')}';
 
-String _clock(int m) => AppState.instance.use24h ? _hm(m) : fmtMinutes(m);
+String _clock(int m) => fmtMinutes(m);
 final _days = [tr('Mon', 'Lun'), tr('Tue', 'Mar'), tr('Wed', 'Mié'), tr('Thu', 'Jue'), tr('Fri', 'Vie'), tr('Sat', 'Sáb'), tr('Sun', 'Dom')];
 int _dayDiff(DateTime a, DateTime b) => DateTime.utc(a.year, a.month, a.day).difference(DateTime.utc(b.year, b.month, b.day)).inDays;
 int _daysTo(DateTime d) => _dayDiff(d, DateTime.now());
@@ -1349,7 +1349,7 @@ Future<Subject?> editSubject(BuildContext context, Subject? s, {String? presetNa
                                         draft.slots[i].start = v;
                                         draft.slots[i].end = min(24 * 60 - 1, v + max(30, len));
                                       } else {
-                                        draft.slots[i].end = max(v, draft.slots[i].start + 15);
+                                        draft.slots[i].end = min(24 * 60 - 1, max(v, draft.slots[i].start + 15));
                                       }
                                     });
                                   },

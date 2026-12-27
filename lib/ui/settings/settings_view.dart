@@ -186,7 +186,6 @@ final _also = <String, String>{
   tr('Desktop island', 'Isla de escritorio'): 'widget floating bar timer flotante cronometro',
   tr('Summary in Today', 'Resumen en Hoy'): 'cards stats tarjetas cifras',
   tr('Where to start', 'Por dónde empezar'): 'next step suggestion siguiente paso sugerencia',
-  tr('Habits in Today', 'Hábitos en Hoy'): 'streak racha rutina',
   tr('Capture box on Home', 'Caja para apuntar en el Inicio'): 'quick add write añadir rapido escribir',
   tr('Background', 'Fondo'): 'wallpaper image picture transparent pantalla imagen foto transparente',
   tr('Paintings', 'Cuadros'): 'art impressionism wallpaper arte pintura impresionismo paisaje',
@@ -260,7 +259,7 @@ class _It {
 
   final bool off;
 
-  String get id => control is _Keys ? '$sec·$group·$title' : '$sec·$title';
+  String get id => control is _Keys ? '$sec·$group·$title' : (title.isEmpty ? '$sec·${control.runtimeType}' : '$sec·$title');
 }
 
 class SettingsView extends StatefulWidget {
@@ -363,7 +362,7 @@ class _SettingsViewState extends State<SettingsView> {
 
   _It _dockItem(AppState s) {
     final tabs = dockTabs(s);
-    final choices = [Dest.today, Dest.calendar, Dest.habits, Dest.notes, Dest.focus, Dest.upcoming, Dest.tasks, Dest.countdowns, Dest.matrix, Dest.stats, Dest.study, Dest.library, Dest.data, Dest.files, Dest.canvas, Dest.board, Dest.ai].where(destOn).toList();
+    final choices = [Dest.today, Dest.calendar, Dest.notes, Dest.focus, Dest.upcoming, Dest.tasks, Dest.countdowns, Dest.matrix, Dest.stats, Dest.study, Dest.library, Dest.data, Dest.files, Dest.canvas, Dest.board, Dest.ai].where(destOn).toList();
     return _It('apariencia', tr('Bottom bar', 'Barra de abajo'), group: tr('Bottom bar', 'Barra de abajo'), sub: tr('4 sections one tap away. The rest, under "More".', 'Las 4 secciones a un toque. El resto, en «Más».'), block: true, control: Wrap(spacing: 6, runSpacing: 6, children: [
       for (final d in choices)
         Pill(
@@ -544,9 +543,9 @@ class _SettingsViewState extends State<SettingsView> {
 
   static const _factory = {
     'apariencia': ['skin', 'font', 'textScale', 'accent', 'accentOwn', 'accentStrength', 'cornerRadius', 'frame', 'reduceMotion', 'mascot', 'mascotWalk', 'mascotReading', 'mascotAway', 'mascotTips', 'mobileTabs4'],
-    'fondo': ['bdShow', 'bdSoft', 'accentAuto'],
+    'fondo': ['backdrop', 'bdShow', 'bdSoft', 'accentAuto'],
     'barra': ['sideSide', 'sideWidth', 'sideCounts', 'hiddenSmart', 'railBadges'],
-    'secciones': ['offDests', 'todaySummary', 'startCard', 'todayHabits', 'homeQuickAdd'],
+    'secciones': ['offDests', 'todaySummary', 'startCard', 'homeQuickAdd'],
     'tareas': ['showCompleted', 'showDetails', 'weekStart', 'use24h', 'weekNumbers', 'examsInCalendar'],
     'avisos': ['systemNotify', 'liveFocus', 'liveClass', 'keepTray', 'defaultReminders', 'allDayReminder', 'dailyDigest', 'reminderSound'],
     'asistente': ['aiCover', 'mascotChat', 'voiceRate'],
@@ -554,7 +553,7 @@ class _SettingsViewState extends State<SettingsView> {
 
   List<String> _touched(AppState s, Wallpaper w) => [
         for (final k in [...?_factory[_sec]])
-          if (s.setting<Object?>(k, null) != null) k,
+          if (s.setting<Object?>(k, null) case final v? when !(k == 'backdrop' && v == 'solid')) k,
       ];
 
   Widget _asNew(AppState s, Wallpaper w) {
@@ -571,7 +570,7 @@ class _SettingsViewState extends State<SettingsView> {
         if (hasNativeWindow) NativeWindow.keepInTray(s.setting('keepTray', true));
         if (SystemNotifications.supported) SystemNotifications.schedule();
       }
-      if (to.keys.any((k) => k.startsWith('bd') || k == 'accentAuto')) w.refreshDesktop();
+      if (to.keys.any((k) => k.startsWith('bd') || k == 'backdrop' || k == 'accentAuto')) w.refreshDesktop();
     }
 
     return Padding(
@@ -764,12 +763,10 @@ class _SettingsViewState extends State<SettingsView> {
             sub: e.value,
             group: i == 0 ? tr('What you use', 'Lo que usas') : null,
             control: _Switch(destOn(e.key), (v) => setDestOn(e.key, v))),
-      _It('secciones', tr('Summary in Today', 'Resumen en Hoy'), pc: true, group: tr('In Today and Home', 'En Hoy y en el Inicio'), sub: tr('The four small cards at the top (done, next, habits, Focus).', 'Las cuatro tarjetitas de arriba (hechas, siguiente, hábitos, Focus).'),
+      _It('secciones', tr('Summary in Today', 'Resumen en Hoy'), pc: true, group: tr('In Today and Home', 'En Hoy y en el Inicio'), sub: tr('The small cards at the top (done, next, Focus).', 'Las tarjetitas de arriba (hechas, siguiente, Focus).'),
           control: _Switch(s.setting('todaySummary', true), (v) => s.setSetting('todaySummary', v))),
       _It('secciones', tr('Where to start', 'Por dónde empezar'), group: tr('In Today and Home', 'En Hoy y en el Inicio'), sub: tr('A card in Today with the next step, one tap from starting.', 'Una tarjeta en Hoy con el siguiente paso, a un toque de empezar.'),
           control: _Switch(s.setting('startCard', true), (v) => s.setSetting('startCard', v))),
-      if (destOn(Dest.habits)) _It('secciones', tr('Habits in Today', 'Hábitos en Hoy'), sub: tr('The habit list below the day\'s tasks.', 'La lista de hábitos debajo de las tareas del día.'),
-          control: _Switch(s.setting('todayHabits', true), (v) => s.setSetting('todayHabits', v))),
       _It('secciones', tr('Capture box on Home', 'Caja para apuntar en el Inicio'), pc: true, off: !destOn(Dest.home), sub: tr('Write a task or an idea without leaving Home.', 'Escribe una tarea o una idea sin salir del Inicio.'), control: _Switch(s.setting('homeQuickAdd', true), (v) => s.setSetting('homeQuickAdd', v))),
 
       _It('fondo', tr('Background', 'Fondo'), sub: tr('Solid, your desktop or an image of your own.', 'Liso, tu escritorio o una imagen tuya.'), block: true, control: _Thumbs(children: [
@@ -778,7 +775,6 @@ class _SettingsViewState extends State<SettingsView> {
           _Thumb(label: tr('My desktop', 'Mi escritorio'), on: on('desktop'), onTap: () => w.setKind('desktop'), child: FileThumb(w.desktopPath!)),
         if (systemGlassSupported)
           _Thumb(label: tr('Real glass', 'Cristal real'), on: on('acrylic'), onTap: () => w.setKind('acrylic'), child: const _MiniApp(glass: true)),
-        for (final k in skies) _Thumb(label: k.name, on: on(k.id), onTap: () => w.setKind(k.id), child: _SkyThumb(k.sky)),
         _Thumb(
           label: tr('Your image', 'Tu imagen'),
           on: on('custom'),
@@ -863,7 +859,7 @@ class _SettingsViewState extends State<SettingsView> {
             },
           ),
       ])),
-      _It('barra', tr('Dots on the icons', 'Puntos en los iconos'), group: tr('Icon bar', 'Barra de iconos'), sub: tr('A little dot on Today, Habits and Focus when something is waiting there.', 'Un puntito en Hoy, Hábitos y Focus cuando hay algo esperándote.'),
+      _It('barra', tr('Dots on the icons', 'Puntos en los iconos'), group: tr('Icon bar', 'Barra de iconos'), sub: tr('A little dot on Today and Focus when something is waiting there.', 'Un puntito en Hoy y Focus cuando hay algo esperándote.'),
           control: _Switch(s.setting('railBadges', true), (v) => s.setSetting('railBadges', v))),
       if (systemGlassSupported)
         _It('barra', tr('Hide the Windows title bar', 'Ocultar barra de título de Windows'), sub: tr('Tiqotiqo\'s own window buttons at the top.', 'Botones propios de la ventana arriba.'), control: _Switch(w.hideTitle, (v) => w.set('hideTitle', v))),
@@ -955,7 +951,7 @@ class _SettingsViewState extends State<SettingsView> {
             control: _Switch(s.setting('autoBackup', true), (v) => s.setSetting('autoBackup', v))),
         _It('datos', tr('Last days', 'Últimos días'), pc: true, sub: tr('Each dot is a day; lit, there is a copy.', 'Cada punto es un día; encendido, hay copia.'), block: true, control: const BackupStrip()),
       ],
-      _It('datos', tr('Save a copy', 'Guardar una copia'), group: tr('Full backup', 'Copia completa'), sub: tr('Everything in one file: tasks, habits, notes, studies, sketches, attachments and settings.', 'Todo en un archivo: tareas, hábitos, notas, estudios, lienzos, adjuntos y ajustes.'),
+      _It('datos', tr('Save a copy', 'Guardar una copia'), group: tr('Full backup', 'Copia completa'), sub: tr('Everything in one file: tasks, notes, studies, sketches, attachments and settings.', 'Todo en un archivo: tareas, notas, estudios, lienzos, adjuntos y ajustes.'),
           control: Btn(tr('Save', 'Guardar'), icon: Ic.download, dense: true, onTap: () => _export(context))),
       _It('datos', tr('Recover from a copy', 'Recuperar desde una copia'), sub: tr('Joins a saved copy with what you have. It asks first.', 'Une una copia guardada con lo que tienes. Pregunta antes.'), control: Btn(tr('Choose', 'Elegir'), icon: Ic.upload, dense: true, onTap: () => _import(context))),
       _It('datos', tr('Copy everything as text', 'Copiar todo como texto'), sub: tr('The same copy, in JSON, to paste wherever you want.', 'La misma copia, en JSON, para pegarla donde quieras.'), control: Btn(tr('Copy', 'Copiar'), icon: Ic.clipboardCopy, dense: true, onTap: () {

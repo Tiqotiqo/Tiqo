@@ -1,3 +1,4 @@
+import 'motion/calm_ticker.dart';
 import 'ai/ask_tiqo.dart' show askTiqo;
 import 'dart:io';
 import 'dart:math' as math;
@@ -122,8 +123,8 @@ class _Beat {
   }
 }
 
-class _MascotState extends State<Mascot> with SingleTickerProviderStateMixin {
-  late final Ticker _ticker;
+class _MascotState extends State<Mascot> {
+  late final CalmTicker _ticker;
   final _time = ValueNotifier<int>(0);
   final _beat = _Beat();
   double _now = 0;
@@ -135,9 +136,9 @@ class _MascotState extends State<Mascot> with SingleTickerProviderStateMixin {
   void initState() {
     super.initState();
     TiqoGaze.join();
-    _ticker = createTicker((e) {
+    _ticker = CalmTicker((e) {
       _now = e.inMicroseconds / 1e6;
-      if (_now - _shown < 1 / 30) return;
+      if (_now - _shown < .024) return;
       final dt = (_now - _shown).clamp(0.0, .1);
       _shown = _now;
       _beat
@@ -1035,7 +1036,7 @@ TiqoMood tiqoRest(Dest d) {
     Dest.notes || Dest.study || Dest.files || Dest.library => TiqoMood.read,
     Dest.ai || Dest.canvas => TiqoMood.think,
     Dest.focus => TiqoMood.focus,
-    Dest.habits || Dest.stats => TiqoMood.wave,
+    Dest.stats => TiqoMood.wave,
     _ => TiqoMood.idle,
   };
 }

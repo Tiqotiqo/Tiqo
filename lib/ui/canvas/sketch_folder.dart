@@ -130,14 +130,15 @@ class SketchFolder extends StatelessWidget {
           onSecondary: onMenu,
           onLongPress: () => onMenu(rectOf(context)!.center),
           r: R.lg,
-          hoverColor: Colors.transparent,
+          color: C.s3,
+          hoverColor: Color.alphaBlend(C.hover, C.s3),
           scale: .98,
           builder: (h) => Padding(
             padding: const EdgeInsets.all(Sp.sm),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Expanded(
                 child: TweenAnimationBuilder<double>(
-                  tween: Tween(end: over ? 1 : (h ? .7 : 0)),
+                  tween: Tween(end: over ? 1 : 0),
                   duration: reduceMotion ? Duration.zero : Mo.panel,
                   curve: Mo.settle,
                   builder: (_, lift, _) => LayoutBuilder(builder: (_, box) {

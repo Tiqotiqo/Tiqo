@@ -203,6 +203,8 @@ class Hover extends StatefulWidget {
     this.scale = 1,
     this.cursor = SystemMouseCursors.click,
     this.depth = false,
+    this.flat = false,
+    this.onDown,
   }) : onColor = onColor ?? kPanelItem, hoverColor = hoverColor ?? kHover;
 
   final Widget Function(bool hover) builder;
@@ -223,6 +225,9 @@ class Hover extends StatefulWidget {
 
   final bool depth;
 
+  final bool flat;
+  final ValueChanged<bool>? onDown;
+
   @override
   State<Hover> createState() => _HoverState();
 }
@@ -231,6 +236,11 @@ class _HoverState extends State<Hover> {
   bool _over = false;
   bool _down = false;
   bool _focus = false;
+
+  void _press(bool on) {
+    _set(() => _down = on);
+    widget.onDown?.call(on);
+  }
 
   void _set(VoidCallback f) {
     if (mounted) setState(f);
@@ -242,7 +252,7 @@ class _HoverState extends State<Hover> {
     final base = widget.color ?? widget.hoverColor.withValues(alpha: 0);
     final hov = Color.alphaBlend(widget.hoverColor, base);
     final touch = touchUI(context);
-    final bg = widget.on ? Color.alphaBlend(widget.onColor, base) : (_down ? (touch ? Color.alphaBlend(C.hover, base) : Color.alphaBlend(widget.hoverColor, hov)) : (h && !touch ? hov : base));
+    final bg = widget.on ? Color.alphaBlend(widget.onColor, base) : (_down && !widget.flat ? (touch ? Color.alphaBlend(C.hover, base) : Color.alphaBlend(widget.hoverColor, hov)) : (h && !touch ? hov : base));
     final tap = widget.onTap;
     return FocusableActionDetector(
       enabled: tap != null,
@@ -257,9 +267,9 @@ class _HoverState extends State<Hover> {
       },
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTapDown: tap == null ? null : (_) => _set(() => _down = true),
-        onTapUp: tap == null ? null : (_) => _set(() => _down = false),
-        onTapCancel: tap == null ? null : () => _set(() => _down = false),
+        onTapDown: tap == null ? null : (_) => _press(true),
+        onTapUp: tap == null ? null : (_) => _press(false),
+        onTapCancel: tap == null ? null : () => _press(false),
         onTap: tap,
         onLongPress: widget.onLongPress,
         onSecondaryTap: widget.onSecondaryTap,
@@ -393,7 +403,7 @@ class PageHead extends StatelessWidget {
         final s = phoneSub ?? sub;
         final phone = MediaQuery.sizeOf(context).width < 600;
         return Padding(
-          padding: phone ? const EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, Sp.md) : const EdgeInsets.fromLTRB(kSide, Sp.lg, kSide, Sp.md),
+          padding: phone ? const EdgeInsets.fromLTRB(M.side, M.top, M.side, Sp.md) : const EdgeInsets.fromLTRB(kSide, Sp.lg, kSide, Sp.md),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
             ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 44),

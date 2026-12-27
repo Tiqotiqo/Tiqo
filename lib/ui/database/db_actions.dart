@@ -243,10 +243,11 @@ Future<void> editOptions(BuildContext context, Database db, DbProp p) async {
       );
     }),
   );
-  for (final c in ctrls.values) {
-    c.dispose();
-  }
-  add.dispose();
+  Future.delayed(Mo.slow + const Duration(milliseconds: 200), () {
+    for (final c in [...ctrls.values, add]) {
+      c.dispose();
+    }
+  });
 }
 
 Future<void> editProps(BuildContext context, Database db, DbView view) => showSqDialog<void>(

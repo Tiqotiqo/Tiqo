@@ -427,7 +427,7 @@ String _when(DateTime d) {
   if (diff.inHours < 1) return tr('${diff.inMinutes} min ago', 'hace ${diff.inMinutes} min');
   if (dateOnly(d) == dateOnly(now)) return tr('today, ${fmtTime(d)}', 'hoy, ${fmtTime(d)}');
   if (dateOnly(d) == DateTime(now.year, now.month, now.day - 1)) return tr('yesterday', 'ayer');
-  return DateFormat(d.year == now.year ? 'd MMM' : 'd MMM y', Lang.code).format(d);
+  return DateFormat(sameSeason(d, now) ? 'd MMM' : 'd MMM y', Lang.code).format(d);
 }
 
 class _SketchCard extends StatefulWidget {

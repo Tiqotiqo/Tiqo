@@ -5,12 +5,11 @@ import 'package:flutter/material.dart';
 import '../stats/brush.dart' show paintDab, paintStrokes;
 
 class RefArt extends CustomPainter {
-  const RefArt(this.kind, this.tone, {this.seed = 1, this.part = 0, this.marks = const [], required this.light});
+  const RefArt(this.kind, this.tone, {this.seed = 1, this.part = 0, required this.light});
   final String kind;
   final Color tone;
   final int seed;
   final double part;
-  final List<bool> marks;
   final bool light;
 
   Color get _paper => light ? const Color(0xFFFFFDF8) : const Color(0xFFDAD7CF);
@@ -82,12 +81,6 @@ class RefArt extends CustomPainter {
           final y = .2 + i * (.62 / (n - 1)), d = tiny ? .13 : .09;
           i < on ? dab(r(.22, y - d / 2, d, d), k: i, radius: .02) : canvas.drawRRect(RRect.fromRectAndRadius(r(.22, y - d / 2, d, d), Radius.circular(s * .02)), Paint()..color = _under);
           line(.42, y, .34 - (i.isOdd ? .1 : 0));
-        }
-      case 'habit':
-        final days = [...List.filled(max(0, 7 - marks.length), false), ...marks];
-        for (var i = 0; i < 7; i++) {
-          final h = days[i] ? .66 : .16, x = .05 + i * .13;
-          days[i] ? dab(r(x, .84 - h, .105, h), k: i, radius: .04, across: false) : canvas.drawRRect(RRect.fromRectAndRadius(r(x, .84 - h, .105, h), Radius.circular(s * .04)), Paint()..color = tone.withValues(alpha: .38));
         }
       case 'subject':
         sheet(r(.2, .08, .68, .86), c: _under);
@@ -231,5 +224,5 @@ class RefArt extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(RefArt o) => o.kind != kind || o.tone != tone || o.seed != seed || o.part != part || o.light != light || o.marks.length != marks.length || o.marks.indexed.any((e) => e.$2 != marks[e.$1]);
+  bool shouldRepaint(RefArt o) => o.kind != kind || o.tone != tone || o.seed != seed || o.part != part || o.light != light;
 }

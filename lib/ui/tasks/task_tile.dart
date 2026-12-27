@@ -264,9 +264,11 @@ class _TaskTileState extends State<TaskTile> {
     final progress = s.inProgress(t);
     final meta = taskMeta(context, t, showList: widget.showList, showDate: widget.showDate, todayLabel: widget.todayLabel, calm: widget.calm, showTime: widget.showTime, hideTag: widget.hideTag);
     final phone = !nav.wide;
-    final cols = widget.columns && !phone;
+    final wideCols = widget.columns && !phone;
 
-    Widget buildBody(Key? key) => RepaintBoundary(key: key, child: Listener(
+    Widget buildBody(Key? key, {bool dragged = false}) {
+      final cols = wideCols && !dragged;
+      return RepaintBoundary(key: key, child: Listener(
       onPointerDown: (e) {
         final touch = e.kind == PointerDeviceKind.touch;
         if (touch != _lastTouch) {
@@ -386,6 +388,7 @@ class _TaskTileState extends State<TaskTile> {
         ),
       ),
     )));
+    }
     final body = buildBody(_dustKey);
 
     Future<void> trash() => deleteTasks(context, [t]).done;
@@ -452,7 +455,7 @@ class _TaskTileState extends State<TaskTile> {
     }
 
     if (widget.draggable) {
-      final feedback = _DragFeedback(child: SizedBox(width: 300, child: Container(clipBehavior: Clip.antiAlias, decoration: BoxDecoration(color: C.s4, borderRadius: BorderRadius.circular(14), border: Border.all(color: C.lineStrong)), child: buildBody(null))));
+      final feedback = _DragFeedback(child: SizedBox(width: 300, child: Container(clipBehavior: Clip.antiAlias, decoration: BoxDecoration(color: C.s4, borderRadius: BorderRadius.circular(14), border: Border.all(color: C.lineStrong)), child: buildBody(null, dragged: true))));
       final ghost = Opacity(opacity: .3, child: buildBody(null));
       tile = nav.wide && !_lastTouch
           ? Draggable<String>(

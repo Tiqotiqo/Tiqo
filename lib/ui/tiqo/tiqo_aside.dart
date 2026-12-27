@@ -88,7 +88,7 @@ VoidCallback asideUndo() {
 
 Future<void> tiqoAsideMenu(BuildContext context, Offset at) async {
   final out = tiqoOut;
-  final a = await menuAt<TiqoAside>(context, at, [
+  final a = await menuAt<TiqoAside>(Navigator.maybeOf(context)?.context ?? Nav.instance.navigatorKey.currentContext ?? context, at, [
     if (out) MenuOpt(TiqoAside.back, asideName(TiqoAside.back), icon: Ic.undo2),
     if (!out) ...[
       MenuOpt(TiqoAside.away, asideName(TiqoAside.away), icon: Ic.clock),

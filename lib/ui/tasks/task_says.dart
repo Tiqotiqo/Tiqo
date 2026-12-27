@@ -38,7 +38,6 @@ class TaskSays extends StatelessWidget {
     final t = task;
     final now = DateTime.now();
     final list = s.listOf(t);
-    final habit = t.habitId == null ? null : s.habits[t.habitId];
     final book = t.bookId == null ? null : Vault.instance.books[t.bookId];
     final section = list?.sections.where((x) => x.id == t.sectionId).firstOrNull;
     final phone = !Nav.instance.wide;
@@ -130,11 +129,6 @@ class TaskSays extends StatelessWidget {
     } else if (t.focusMinutes > 0) {
       say(tr(' ${fmtLength(t.focusMinutes)} of focus so far.', ' Llevas ${fmtLength(t.focusMinutes)} de foco.'));
     }
-    if (habit != null) {
-      say(tr(' Counts toward ', ' Suma a '));
-      fact(habit.name, (c) => _habit(c, t), dot: habit.colorValue);
-      say('.');
-    }
     if (book != null) {
       say(tr(' From ', ' Es de '));
       fact(bookName(book), (c) => _book(c, t), icon: Ic.book2);
@@ -152,7 +146,6 @@ class TaskSays extends StatelessWidget {
       if (!t.isNote && onDependency != null) ('dep', tr('Waits for another task', 'Espera a otra tarea'), Ic.link, onDependency!),
       if (!t.isNote && t.start == null) ('start', tr('Start date', 'Fecha de inicio'), Ic.calendarPlus, () => _start(context, t)),
       if (!t.isNote && t.estimate == 0) ('est', tr('Estimate', 'Estimación'), Ic.hourglass, () => _estimate(context, t)),
-      if (!t.isNote && habit == null && destOn(Dest.habits) && s.activeHabits.isNotEmpty) ('habit', tr('Habit', 'Hábito'), Ic.flame, () => _habit(context, t)),
       if (book == null && destOn(Dest.library) && Vault.instance.books.isNotEmpty) ('book', tr('Book', 'Libro'), Ic.book2, () => _book(context, t)),
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -296,15 +289,6 @@ class TaskSays extends StatelessWidget {
       for (var i = 0; i <= 8; i++) MenuOpt(i, i == 0 ? tr('No estimate', 'Sin estimación') : '${fmtLength(i * 25)} · $i ${i == 1 ? 'pomodoro' : 'pomodoros'}', selected: t.estimate == i),
     ], title: tr('How long will it take?', '¿Cuánto te llevará?'));
     if (r != null) AppState.instance.update(t, (t) => t.estimate = r);
-  }
-
-  static Future<void> _habit(BuildContext c, Task t) async {
-    final s = AppState.instance;
-    final r = await pickOneSq<String>(c, tr('Counts toward a habit when completed', 'Suma a un hábito al completarla'), [
-      PickOpt('', tr('None', 'Ninguno'), icon: Ic.x, selected: t.habitId == null),
-      for (final h in s.activeHabits) PickOpt(h.id, h.name, glyph: h.emoji.isNotEmpty ? h.emoji : null, icon: h.emoji.isEmpty ? Ic.flame : null, color: h.colorValue, selected: h.id == t.habitId),
-    ]);
-    if (r != null) s.update(t, (t) => t.habitId = r.isEmpty ? null : r, label: tr('Link habit', 'Enlazar hábito'));
   }
 
   static Future<void> _book(BuildContext c, Task t) async {

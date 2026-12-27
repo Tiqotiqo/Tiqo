@@ -187,7 +187,7 @@ class _CountdownsViewState extends State<CountdownsView> {
               ),
             ] else
             Row(children: [
-              Btn(DateFormat(Lang.es ? 'd MMMM y' : 'MMMM d, y', Lang.code).format(date), icon: Ic.calendar, onTap: () async {
+              Btn(DateFormat(Lang.es ? 'd MMM y' : 'MMM d, y', Lang.code).format(date), icon: Ic.calendar, onTap: () async {
                 final d = await pickDateSq(context: ctx, firstDate: DateTime(1900), lastDate: DateTime(2200), initialDate: date);
                 if (d != null) set(() => date = DateTime(d.year, d.month, d.day, date.hour, date.minute));
               }),
@@ -256,8 +256,8 @@ class _Card extends StatelessWidget {
       scale: .98,
       depth: true,
       builder: (h) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        CountCover(c: c, past: days < 0),
-        Expanded(child: Padding(padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.md, Sp.lg, Sp.lg), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(child: CountCover(c: c, past: days < 0)),
+        Padding(padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.md, Sp.lg, Sp.lg), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Glyph(c.emoji, color: days < 0 ? C.faint : color, size: 20),
           const SizedBox(width: Sp.sm),
@@ -267,7 +267,7 @@ class _Card extends StatelessWidget {
           ),
           if (c.yearly) Tooltip(message: tr('Every year', 'Cada año'), child: Icon(Ic.repeat, size: 14, color: C.faint)),
         ]),
-        const Spacer(),
+        const SizedBox(height: Sp.sm),
         Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Flexible(
             child: FittedBox(
@@ -288,7 +288,7 @@ class _Card extends StatelessWidget {
         ]),
         const SizedBox(height: Sp.md),
         DotCount(days, color: days < 0 ? Color.lerp(color, C.s3, .55)! : color),
-        ]))),
+        ])),
       ]),
     );
   }
@@ -314,7 +314,7 @@ class CountCover extends StatelessWidget {
         borderRadius: BorderRadius.vertical(top: r),
         child: RepaintBoundary(
           child: CustomPaint(
-            size: const Size(double.infinity, 44),
+            size: Size.infinite,
             painter: _CoverPainter(past ? Color.lerp(tone, C.slate, .7)! : tone, styleOf(c.emoji), c.id.codeUnits.fold(7, (a, b) => (a * 31 + b) & 0xffffff), C.light),
           ),
         ),

@@ -52,7 +52,12 @@ class _Page extends StatelessWidget {
             ),
           ),
         );
-        return Align(
+        return Scrollbar(
+          controller: scroll,
+          notificationPredicate: (n) => n.context != null && scroll.hasClients && Scrollable.maybeOf(n.context!)?.position == scroll.position,
+          child: ScrollConfiguration(
+          behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+          child: Align(
           alignment: Alignment.topCenter,
           child: SizedBox(
             width: beside ? width : min(c.maxWidth, room + Sp.x2 * 2),
@@ -78,6 +83,8 @@ class _Page extends StatelessWidget {
                 ),
               ]),
             ),
+          ),
+          ),
           ),
         );
       });
@@ -819,36 +826,6 @@ class _MiniApp extends StatelessWidget {
   }
 }
 
-final Map<int, ui.Image> _thumbs = {};
-
-class _SkyThumb extends StatefulWidget {
-  const _SkyThumb(this.kind);
-  final int kind;
-
-  @override
-  State<_SkyThumb> createState() => _SkyThumbState();
-}
-
-class _SkyThumbState extends State<_SkyThumb> {
-  @override
-  void initState() {
-    super.initState();
-    if (_thumbs[widget.kind] == null) _draw();
-  }
-
-  Future<void> _draw() async {
-    final img = await Wallpaper.instance.renderSky(widget.kind, const Size(256, 160));
-    if (img == null) return;
-    _thumbs[widget.kind] = img;
-    if (mounted) setState(() {});
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final img = _thumbs[widget.kind];
-    return img == null ? ColoredBox(color: C.s3) : RawImage(image: img, fit: BoxFit.cover);
-  }
-}
 
 class _MiniLayout extends StatelessWidget {
   const _MiniLayout({required this.flat});

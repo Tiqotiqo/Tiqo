@@ -17,6 +17,7 @@ import '../../data/vault.dart';
 import '../../logic/book_formats.dart' show formatName;
 import '../../logic/book_stats.dart';
 import '../../logic/epub.dart' show foldText;
+import '../../mobile/m_kit.dart' show MRound;
 import '../common.dart';
 import '../dots.dart' show DotChart;
 import '../kit.dart';
@@ -335,7 +336,7 @@ class _LibraryViewState extends State<LibraryView> with KeepsPlace {
             SizedBox(width: 200, child: Field(hint: tr('Search', 'Buscar'), icon: Ic.search, dense: true, onChanged: (t) => setState(() => _q = t))),
             const SizedBox(width: 8),
           ],
-          if (all.length > 1) ...[Builder(builder: (at) => IconBtn(Ic.arrowDownUp, tip: tr('Sort', 'Ordenar'), on: _sort != BookSort.shelf, onTap: () => _pickSort(at))), const SizedBox(width: 8)],
+          if (all.length > 1) ...[Builder(builder: (at) => MediaQuery.sizeOf(at).width < 600 ? MRound(Ic.arrowDownUp, tip: tr('Sort', 'Ordenar'), menu: true, onTap: () => _pickSort(at)) : IconBtn(Ic.arrowDownUp, tip: tr('Sort', 'Ordenar'), on: _sort != BookSort.shelf, onTap: () => _pickSort(at))), const SizedBox(width: 8)],
           if (all.isNotEmpty) Btn(tr('Add book', 'Añadir libro'), icon: Ic.plus, onTap: () => editBook(context, null)),
         ],
       ),

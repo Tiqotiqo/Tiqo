@@ -341,7 +341,7 @@ Iterable<TiqoIdea> _section(TiqoTalk t, Dest d, DateTime now) sync* {
         yield _act(t, 'db-holes', Ic.info, tr('What is left to fill in?', '¿Qué falta por rellenar?'), 83, (_) => TiqoAnswer([for (final e in (holes.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).take(5)) tr('${e.key.name}: ${e.value} of ${named.length} empty', '${e.key.name}: ${e.value} de ${named.length} sin rellenar')].join('\n\n'), mood: TiqoMood.look));
       }
       if (named.isNotEmpty) yield _ai(t, 'db-more', Ic.magic, tr('Suggest rows that would fit', 'Propón filas que encajen'), 62, tr('Look at the open database and suggest five new rows that fit with the rest. Ask before adding them.', 'Mira la base de datos abierta y propón cinco filas nuevas que encajen con el resto. Pregunta antes de añadirlas.'));
-    case Dest.habits || Dest.ai:
+    case Dest.ai:
       break;
   }
 }

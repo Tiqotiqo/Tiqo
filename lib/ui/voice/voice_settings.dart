@@ -100,8 +100,8 @@ class _VoiceSettingsState extends State<VoiceSettings> {
             if (NaturalVoices.supported) ...[
               const SizedBox(height: Sp.md),
               Text(
-                tr('Natural voices are Piper models. They are downloaded only if you ask, from huggingface.co (rhasspy/piper-voices) and github.com (k2-fsa), and then work offline.',
-                    'Las voces naturales son modelos de Piper. Se bajan solo si lo pides, de huggingface.co (rhasspy/piper-voices) y github.com (k2-fsa), y después funcionan sin conexión.'),
+                tr('Natural voices are Piper models. Each one is about 20 MB. They are downloaded only if you ask, from github.com (k2-fsa), and then work offline.',
+                    'Las voces naturales son modelos de Piper. Cada una pesa unos 20 MB. Se bajan solo si lo pides, de github.com (k2-fsa), y después funcionan sin conexión.'),
                 style: TextStyle(fontSize: Fs.xs, color: C.faint, height: 1.45),
               ),
               const SizedBox(height: Sp.md),

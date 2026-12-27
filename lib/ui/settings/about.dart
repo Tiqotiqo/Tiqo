@@ -83,7 +83,7 @@ class _AboutHeroState extends State<AboutHero> {
         if (wide) Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: head), const SizedBox(width: Sp.md), update]) else ...[head, const SizedBox(height: Sp.lg), update],
         const SizedBox(height: Sp.lg),
         Text(
-          tr('Your day, in order: tasks, calendar, habits, Focus, notes and studies in one place.', 'Tu día, en orden: tareas, calendario, hábitos, Focus, notas y estudios en un solo sitio.'),
+          tr('Your day, in order: tasks, calendar, Focus, notes and studies in one place.', 'Tu día, en orden: tareas, calendario, Focus, notas y estudios en un solo sitio.'),
           style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w500, color: C.text2, height: 1.45),
         ),
         const SizedBox(height: Sp.xs),
@@ -102,20 +102,44 @@ class _SeaPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final sky = size.height * .6, water = size.height - sky;
-    paintStrokes(canvas, Size(size.width, sky), Color.lerp(pigment(C.slate), pigment(C.sand), .28)!, 2, 11);
+    final w = size.width, h = size.height, line = h * .6, all = Offset.zero & size;
+    final air = Color.lerp(pigment(C.slate), pigment(C.sand), .3)!, sea = Color.lerp(pigment(C.slate), pigment(C.teal), .3)!, sun = pigment(C.sand);
+    paintStrokes(canvas, size, air, 2, 11);
+    canvas.saveLayer(all, Paint());
     canvas.save();
-    canvas.translate(0, sky);
-    paintStrokes(canvas, Size(size.width, water), Color.lerp(pigment(C.slate), pigment(C.teal), .3)!, 2, 4);
+    canvas.translate(0, line - h * .12);
+    paintStrokes(canvas, Size(w, h * .52), sea, 2, 4);
     canvas.restore();
-    final sun = pigment(C.sand), at = Offset(size.width * .72, sky * .62), r = sky * .22;
-    canvas.save();
-    canvas.clipPath(Path()..addOval(Rect.fromCircle(center: at, radius: r)));
-    paintDab(canvas, Rect.fromCircle(center: at, radius: r), sun, 3, across: true, radius: r);
+    canvas.drawRect(all, Paint()
+      ..blendMode = BlendMode.dstIn
+      ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [(line - h * .1) / h, (line + h * .16) / h], colors: const [Color(0x00000000), Color(0xFF000000)]).createShader(all));
     canvas.restore();
-    for (var i = 0; i < 5; i++) {
-      final wide = r * (1.9 - i * .22), y = sky + water * (.12 + i * .17);
-      paintDab(canvas, Rect.fromCenter(center: Offset(at.dx + (i.isEven ? -1 : 1) * r * .16 * i, y), width: wide, height: max(3, water * .06)), sun, 20 + i, across: true, radius: 3);
+    final rnd = Random(7);
+    final warm = HSLColor.fromColor(sun).withLightness(light ? .74 : .72).withSaturation(.72).toColor();
+    void dab(Offset at, double long, double thick, Color c, double tilt) {
+      final v = Offset.fromDirection(tilt, max(0, long - thick) / 2);
+      canvas.drawLine(at - v, at + v, Paint()
+        ..color = c
+        ..strokeWidth = thick
+        ..strokeCap = StrokeCap.round);
+    }
+
+    for (var i = 0; i < 26; i++) {
+      final k = rnd.nextDouble(), y = line + h * (.02 + k * .36);
+      final tone = Color.lerp(i.isEven ? air : sea, Colors.white, light ? .5 : .18)!;
+      dab(Offset(w * rnd.nextDouble(), y), 14 + 34 * k, 1.6 + 2 * k, tone.withValues(alpha: .5), (rnd.nextDouble() - .5) * .12);
+    }
+    final at = Offset(w * .78, h * .36), r = h * .135;
+    canvas.drawCircle(at, r * .93, Paint()..color = warm);
+    for (var i = 0; i < 46; i++) {
+      final far = r * sqrt(rnd.nextDouble()) * .9, turn = rnd.nextDouble() * 2 * pi;
+      final tone = HSLColor.fromColor(warm).withHue((HSLColor.fromColor(warm).hue + (rnd.nextDouble() - .5) * 22) % 360).withLightness((light ? .74 : .72) + (rnd.nextDouble() - .4) * .16).toColor();
+      dab(at + Offset.fromDirection(turn, far), r * .5, r * .16, tone.withValues(alpha: .85), turn + pi / 2 + (rnd.nextDouble() - .5) * .5);
+    }
+    for (var i = 0; i < 24; i++) {
+      final k = i / 23, y = line + h * (.03 + k * .35), open = r * (.35 + k * 1.15);
+      final long = r * (.55 + rnd.nextDouble() * .75) * (1 - k * .35), off = (rnd.nextDouble() - .5) * 2 * open * .7;
+      dab(Offset(at.dx + off, y), long, 1.8 + 2.4 * k + rnd.nextDouble(), Color.lerp(warm, sea, .1 + k * .3)!.withValues(alpha: .9 - k * .35), (rnd.nextDouble() - .5) * .1);
     }
   }
 

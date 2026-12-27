@@ -2362,7 +2362,7 @@ class _NoteBodyState extends State<_NoteBody> {
   Future<void> _pickFolder(BuildContext context) async {
     final v = Vault.instance;
     final ctrl = TextEditingController(text: widget.note.folder);
-    await showSqDialog(
+    final done = await showSqDialog<bool>(
       context,
       width: 400,
       builder: (ctx) => Padding(
@@ -2376,7 +2376,7 @@ class _NoteBodyState extends State<_NoteBody> {
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: kText),
             ),
             const SizedBox(height: 12),
-            Field(controller: ctrl, hint: tr('Name (use / for subfolders)', 'Nombre (usa / para subcarpetas)'), autofocus: true, icon: Ic.folder, onSubmit: (_) => Navigator.pop(ctx)),
+            Field(controller: ctrl, hint: tr('Name (use / for subfolders)', 'Nombre (usa / para subcarpetas)'), autofocus: true, icon: Ic.folder, onSubmit: (_) => Navigator.pop(ctx, true)),
             const SizedBox(height: 10),
             Wrap(
               spacing: 6,
@@ -2386,14 +2386,15 @@ class _NoteBodyState extends State<_NoteBody> {
             const SizedBox(height: 14),
             Align(
               alignment: Alignment.centerRight,
-              child: Btn(tr('Save', 'Guardar'), primary: true, onTap: () => Navigator.pop(ctx)),
+              child: Btn(tr('Save', 'Guardar'), primary: true, onTap: () => Navigator.pop(ctx, true)),
             ),
           ],
         ),
       ),
     );
     final f = ctrl.text.trim();
-    ctrl.dispose();
+    Future.delayed(Mo.slow + const Duration(milliseconds: 200), ctrl.dispose);
+    if (done != true) return;
     if (f != widget.note.folder && v.notes.containsKey(widget.note.id)) v.updateNote(widget.note, (n) => n.folder = f);
   }
 }
@@ -3259,7 +3260,7 @@ Future<void> noteToTask(BuildContext context, Note n) async {
       ]),
     ),
   );
-  c.dispose();
+  Future.delayed(Mo.slow + const Duration(milliseconds: 200), c.dispose);
   if (text == null || text.trim().isEmpty) return;
   final s = AppState.instance;
   final p = parseQuick(text.trim(), DateTime.now(), listNames: [for (final l in s.activeLists) l.name]);

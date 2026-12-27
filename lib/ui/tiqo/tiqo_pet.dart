@@ -3,10 +3,10 @@ import 'dart:math' as math;
 
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../motion/calm_ticker.dart';
 import '../../app/lang.dart';
 import '../../app/native/win_native.dart' show isDesktop;
 import '../../app/nav.dart';
@@ -35,9 +35,9 @@ class MascotPet extends StatefulWidget {
   State<MascotPet> createState() => _MascotPetState();
 }
 
-class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMixin {
+class _MascotPetState extends State<MascotPet> {
   static const size = 64.0;
-  late final Ticker _ticker;
+  late final CalmTicker _ticker;
   final _rnd = math.Random();
   final _frame = ValueNotifier<int>(0);
   Duration _last = Duration.zero;
@@ -110,7 +110,7 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
   void initState() {
     super.initState();
     TiqoGaze.join();
-    _ticker = createTicker(_tick);
+    _ticker = CalmTicker(_tick, fast: () => _air != null || _held || _press);
     if (MascotMotion.on) _ticker.start();
     _watch();
     Nav.instance.addListener(_look);
@@ -123,6 +123,12 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
     TiqoTalk.open.addListener(_onPanel);
     Reminders.instance.addListener(_stirred);
     HardwareKeyboard.instance.addHandler(_onKey);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _ticker.awake = TickerMode.valuesOf(context).enabled;
   }
 
   @override
@@ -541,7 +547,7 @@ class _MascotPetState extends State<MascotPet> with SingleTickerProviderStateMix
   }
 
   void _tick(Duration e) {
-    if (_air == null && !_held && (e - _last).inMilliseconds < 32) return;
+    if (_air == null && !_held && (e - _last).inMilliseconds < 24) return;
     final dt = ((e - _last).inMicroseconds / 1e6).clamp(0.0, .034);
     _last = e;
     if (_maxX <= _minX) return;

@@ -43,6 +43,8 @@ int isoWeek(DateTime d) {
   return (calDays(first, thursday) ~/ 7) + 1;
 }
 
+bool sameSeason(DateTime d, DateTime now) => d.year == now.year || calDays(now, d).abs() < 120;
+
 String fmtDue(Task t, DateTime now) {
   final d = t.due!;
   final today = dateOnly(now);
@@ -57,7 +59,7 @@ String fmtDue(Task t, DateTime now) {
     label = tr('Yesterday', 'Ayer');
   } else if (diff > 1 && diff < 7) {
     label = weekdayNames[d.weekday - 1];
-  } else if (d.year == now.year) {
+  } else if (sameSeason(d, now)) {
     label = DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(d);
   } else {
     label = DateFormat(Lang.es ? 'd MMM y' : 'MMM d, y', Lang.code).format(d);
@@ -70,7 +72,7 @@ final _wdAbbr = Lang.es ? ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'] : 
 
 String fmtShortDay(DateTime d, DateTime now) {
   final base = '${_wdAbbr[d.weekday - 1]}, ${DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(d).replaceAll('.', '')}';
-  return d.year == now.year ? base : '$base ${d.year}';
+  return sameSeason(d, now) ? base : '$base ${d.year}';
 }
 
 String greeting(DateTime now) => now.hour < 6

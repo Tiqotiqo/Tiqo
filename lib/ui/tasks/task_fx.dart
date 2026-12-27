@@ -297,7 +297,7 @@ class _TaskKeysState extends State<TaskKeys> {
   @override
   void initState() {
     super.initState();
-    taskCursor.value = null;
+    if (taskCursor.value != null) WidgetsBinding.instance.addPostFrameCallback((_) => taskCursor.value = null);
     FocusManager.instance.addListener(_reclaim);
     _reclaim();
   }
