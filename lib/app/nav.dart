@@ -4,13 +4,12 @@ import 'package:flutter/scheduler.dart';
 
 import '../data/app_state.dart';
 
-enum Dest { home, today, upcoming, tasks, calendar, matrix, habits, focus, countdowns, stats, settings, personalize, notes, canvas, study, files, ai, board, library, data }
+enum Dest { home, today, upcoming, tasks, calendar, matrix, focus, countdowns, stats, settings, personalize, notes, canvas, study, files, ai, board, library, data }
 
 final optionalDests = <Dest, String>{
-  Dest.home: tr('Your day, habits and shortcuts', 'Panel con tu día, hábitos y accesos'),
+  Dest.home: tr('Your day and shortcuts', 'Panel con tu día y accesos'),
   Dest.upcoming: tr('The next days in columns', 'Los próximos días en columnas'),
   Dest.calendar: tr('Month, week, day and external calendars', 'Mes, semana, día y calendarios externos'),
-  Dest.habits: tr('Streaks, reminders and daily tracking', 'Rachas, avisos y seguimiento diario'),
   Dest.focus: tr('Pomodoro timer', 'Temporizador Pomodoro'),
   Dest.matrix: tr('Where to start', 'Por dónde empezar'),
   Dest.countdowns: tr('Days to go or days since', 'Días que faltan o que llevas'),
@@ -404,7 +403,7 @@ class Nav extends ChangeNotifier {
     notifyListeners();
   }
 
-  static const ownPanel = {Dest.focus, Dest.canvas, Dest.personalize, Dest.settings, Dest.ai, Dest.files, Dest.board, Dest.habits, Dest.countdowns, Dest.stats, Dest.study, Dest.library, Dest.data};
+  static const ownPanel = {Dest.focus, Dest.canvas, Dest.personalize, Dest.settings, Dest.ai, Dest.files, Dest.board, Dest.countdowns, Dest.stats, Dest.study, Dest.library, Dest.data};
   bool get hasSidebar => !ownPanel.contains(dest);
 
   void toggleSidebar() {

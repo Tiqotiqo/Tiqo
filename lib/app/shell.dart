@@ -16,7 +16,6 @@ import '../ui/calendar/calendar_view.dart';
 import '../ui/common.dart';
 import '../ui/countdowns/countdowns_view.dart';
 import '../ui/focus/focus_view.dart';
-import '../ui/habits/habits_view.dart';
 import '../ui/matrix/matrix_view.dart';
 import '../ui/search/command_palette.dart';
 import '../ui/settings/settings_view.dart';
@@ -132,8 +131,6 @@ class _ShellState extends State<Shell> {
             editFocusLook(context);
           case 'color':
             pickColorSq(context, 0xFFE2C98F);
-          case 'habitstats':
-            showHabitStats(context);
           case 'date':
             pickDateSq(context: context, firstDate: DateTime(2000), lastDate: DateTime(2100));
         }
@@ -162,8 +159,15 @@ class _ShellState extends State<Shell> {
     }
   }
 
+  bool get _adrift {
+    final at = FocusManager.instance.primaryFocus;
+    return (at == null || _rootFocus.ancestors.contains(at)) && (ModalRoute.of(context)?.isCurrent ?? true);
+  }
+
   bool _globalKey(KeyEvent e) {
-    if (e is! KeyDownEvent || !mounted || Nav.instance.dest == Dest.canvas) return false;
+    if (e is! KeyDownEvent || !mounted) return false;
+    if (_adrift && _onKey(_rootFocus, e) == KeyEventResult.handled) return true;
+    if (Nav.instance.dest == Dest.canvas) return false;
     if (GoStrip.instance.key(e)) return true;
     final kb = HardwareKeyboard.instance;
     if ((kb.isControlPressed || kb.isMetaPressed) && !kb.isShiftPressed && !kb.isAltPressed && e.logicalKey == LogicalKeyboardKey.keyK) {
@@ -355,7 +359,6 @@ class _ShellState extends State<Shell> {
             nav.select(const Sel.smart(SmartList.week)),
         LogicalKeyboardKey.digit4: () => nav.go(Dest.calendar),
         LogicalKeyboardKey.digit5: () => nav.go(Dest.matrix),
-        LogicalKeyboardKey.digit6: () => nav.go(Dest.habits),
         LogicalKeyboardKey.digit7: () => nav.go(Dest.focus),
         LogicalKeyboardKey.digit8: () => nav.go(Dest.notes),
         LogicalKeyboardKey.digit9: () => nav.go(Dest.study),
@@ -384,7 +387,6 @@ class _ShellState extends State<Shell> {
     Dest.tasks => TasksView(onMenu: menu),
     Dest.calendar => CalendarView(onMenu: menu),
     Dest.matrix => MatrixView(onMenu: menu),
-    Dest.habits => HabitsView(onMenu: menu),
     Dest.focus => FocusView(onMenu: menu),
     Dest.countdowns => CountdownsView(onMenu: menu),
     Dest.stats => StatsView(onMenu: menu),
@@ -566,7 +568,9 @@ class _ShellState extends State<Shell> {
                               Expanded(
                                 key: const ValueKey('page'),
                                 child: FocusIsland(
-                                  frame: (room, child) => FrameSlot(padding: EdgeInsets.only(bottom: gap + room), r: cardR, child: child),
+                                  free: true,
+                                  lift: gap,
+                                  frame: (_, child) => FrameSlot(padding: EdgeInsets.only(bottom: gap), r: cardR, child: child),
                                   child: CardFrame(
                                     r: cardR,
                                     rim: !flat,
