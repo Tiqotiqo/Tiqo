@@ -7,6 +7,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 import 'package:tiqo/app/float_room.dart';
 import 'package:tiqo/app/focus_island.dart';
+import 'package:tiqo/app/island.dart';
 import 'package:tiqo/app/nav.dart';
 import 'package:tiqo/app/wallpaper.dart';
 import 'package:tiqo/data/app_state.dart';
@@ -146,6 +147,17 @@ void main() {
     StudyNav.session.value = null;
     await _wait(t);
     expect(_pill, findsNothing);
+    await _bye(t);
+  });
+
+  testWidgets('en un teléfono la app no pone nada arriba con el Focus en marcha: de eso se encarga el sistema', (t) async {
+    await _boot(t, const Size(412, 860));
+    FocusController.instance.start();
+    Nav.instance.go(Dest.today);
+    await _wait(t);
+    expect(AppIsland.resting.value, isFalse);
+    expect(t.getSize(find.byType(AppIsland)), Size.zero);
+    FocusController.instance.reset();
     await _bye(t);
   });
 }

@@ -13,7 +13,10 @@ import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.text.format.DateFormat
+import android.view.View
+import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
@@ -79,7 +82,7 @@ class TiqoLive(private val context: Context, messenger: BinaryMessenger) : Metho
         private const val FOCUS = "focus"
         private const val CLASSES = "classes"
         private const val TOUCHED = "touched"
-        private const val FOCUS_ID = 7101
+        const val FOCUS_ID = 7101
         private const val CLASS_ID = 7102
         private const val DONE_ID = 7103
         private const val LEAD = 20 * 60_000L
@@ -128,24 +131,70 @@ class TiqoLive(private val context: Context, messenger: BinaryMessenger) : Metho
             return Notification.Builder(c, id)
         }
 
-        private fun action(c: Context, name: String, what: String) =
-            Notification.Action.Builder(Icon.createWithResource(c, R.drawable.ic_stat_notify), name, call(c, what)).build()
+        private fun action(c: Context, name: String, what: String, icon: Int) =
+            Notification.Action.Builder(Icon.createWithResource(c, icon), name, call(c, what)).build()
 
         /** Android 16: arriba del todo, en la pantalla de bloqueo y como cápsula en la barra de estado. */
         private fun promote(b: Notification.Builder) {
             if (Build.VERSION.SDK_INT >= 36) b.addExtras(Bundle().apply { putBoolean("android.requestPromotedOngoing", true) })
         }
 
-        private fun bar(b: Notification.Builder, done: Long, total: Long, color: Int) {
+        /** Un tramo por cada cinco minutos, como los puntos del reloj, y Tiqo andando por encima. */
+        private fun bar(c: Context, b: Notification.Builder, done: Long, total: Long, color: Int) {
             if (total <= 0) return
-            val v = (done * 1000 / total).toInt().coerceIn(0, 1000)
+            val parts = (total / 300_000L).toInt().coerceIn(1, 12)
+            val size = 1000 / parts
+            val v = (done * size * parts / total).toInt().coerceIn(0, size * parts)
             if (Build.VERSION.SDK_INT >= 36) {
                 b.setStyle(Notification.ProgressStyle()
                     .setStyledByProgress(true)
-                    .setProgressSegments(listOf(Notification.ProgressStyle.Segment(1000).setColor(color)))
+                    .setProgressSegments(List(parts) { Notification.ProgressStyle.Segment(size).setColor(color) })
+                    .setProgressTrackerIcon(Icon.createWithResource(c, R.drawable.ic_stat_tiqo).setTint(color))
                     .setProgress(v))
             } else {
-                b.setProgress(1000, v, false)
+                b.setProgress(size * parts, v, false)
+            }
+        }
+
+        /** Con la cápsula del sistema la tarjeta la pinta Android y no admite una propia. */
+        private fun capsule(c: Context) = Build.VERSION.SDK_INT >= 36 && notes(c).canPostPromotedNotifications()
+
+        private fun time(ms: Long): String {
+            val t = ms.coerceAtLeast(0) / 1000
+            return if (t >= 3600) "%d:%02d:%02d".format(t / 3600, t / 60 % 60, t % 60) else "%02d:%02d".format(t / 60, t % 60)
+        }
+
+        /** La tarjeta abierta: qué haces, la hora en grande, los puntos y dos botones redondos. */
+        private fun card(c: Context, s: JSONObject, done: Long, total: Long, note: String, ticks: Boolean): RemoteViews {
+            val open = total <= 0
+            val running = s.optBoolean("running")
+            val left = total - done
+            val now = SystemClock.elapsedRealtime()
+            return RemoteViews(c.packageName, R.layout.live_focus).apply {
+                setTextViewText(R.id.live_title, s.optString("title"))
+                setTextViewText(R.id.live_note, note)
+                val alone = running && !ticks
+                setViewVisibility(R.id.live_clock, if (alone) View.VISIBLE else View.GONE)
+                setViewVisibility(R.id.live_still, if (alone) View.GONE else View.VISIBLE)
+                if (alone) {
+                    setChronometerCountDown(R.id.live_clock, !open)
+                    setChronometer(R.id.live_clock, if (open) now - done else now + left, null, true)
+                } else {
+                    val t = time(if (open) done else left + 999)
+                    setImageViewIcon(R.id.live_still, TiqoDots.clock(t, running))
+                    setContentDescription(R.id.live_still, t)
+                }
+                if (running && s.optBoolean("strict")) {
+                    setViewVisibility(R.id.live_main, View.GONE)
+                } else {
+                    setImageViewResource(R.id.live_main, if (running) R.drawable.ic_live_pause else R.drawable.ic_live_play)
+                    setContentDescription(R.id.live_main, s.optString(if (running) "pause" else "resume"))
+                    setOnClickPendingIntent(R.id.live_main, call(c, if (running) PAUSE else RESUME))
+                }
+                setContentDescription(R.id.live_finish, s.optString("finish"))
+                setOnClickPendingIntent(R.id.live_finish, call(c, FINISH))
+                if (open) setViewVisibility(R.id.live_dots, View.GONE)
+                else setImageViewIcon(R.id.live_dots, TiqoDots.progress(done.toFloat() / total, s.optInt("color"), running))
             }
         }
 
@@ -157,25 +206,60 @@ class TiqoLive(private val context: Context, messenger: BinaryMessenger) : Metho
         private fun hours(c: Context, at: Long): String = DateFormat.getTimeFormat(c).format(Date(at))
 
         fun showFocus(c: Context) {
-            val s = read(c, FOCUS)
             alarms(c).cancel(call(c, TICK))
             alarms(c).cancel(call(c, DONE))
+            val s = read(c, FOCUS)
             if (s == null) {
+                TiqoLiveService.stop(remove = true)
                 notes(c).cancel(FOCUS_ID)
                 return
             }
+            if (ended(s)) return finished(c, s)
+            val running = s.optBoolean("running")
+            val ticks = running && TiqoLiveService.start(c)
+            if (!running) TiqoLiveService.stop(remove = false)
+            notes(c).notify(FOCUS_ID, focusNote(c, ticks))
+            val total = s.optLong("total") * 1000
+            if (running && total > 0) {
+                val now = System.currentTimeMillis()
+                wake(c, DONE, now + total - done(s, now), exact = true)
+                if (!ticks) wake(c, TICK, now + (total / 20).coerceAtLeast(60_000), quiet = true)
+            }
+        }
+
+        private fun done(s: JSONObject, now: Long) = s.optLong("elapsed") * 1000 + if (s.optBoolean("running")) now - s.optLong("since") else 0
+
+        /** Un segundo más. Si ya se acabó, lo cierra la alarma o quien llegue antes. */
+        fun beat(c: Context) {
+            val s = read(c, FOCUS) ?: return TiqoLiveService.stop(remove = true)
+            val total = s.optLong("total") * 1000
+            if (total > 0 && done(s, System.currentTimeMillis()) >= total) return finished(c, s)
+            focusNote(c, true)?.let { notes(c).notify(FOCUS_ID, it) }
+        }
+
+        fun untilNext(c: Context): Long {
+            val s = read(c, FOCUS) ?: return 1000
+            val d = done(s, System.currentTimeMillis())
+            return 1015 - d.mod(1000L)
+        }
+
+        fun blank(c: Context): Notification = builder(c, "tiqo_focus", "Focus").setSmallIcon(R.drawable.ic_stat_tiqo).build()
+
+        /** La del Focus. Con [ticks] alguien la repinta cada segundo y la hora va en puntos; si no, la lleva el sistema. */
+        fun focusNote(c: Context, ticks: Boolean): Notification? {
+            val s = read(c, FOCUS) ?: return null
             val now = System.currentTimeMillis()
             val running = s.optBoolean("running")
             val total = s.optLong("total") * 1000
-            val since = s.optLong("since")
-            val done = s.optLong("elapsed") * 1000 + if (running) now - since else 0
+            val done = done(s, now)
             val open = total <= 0
             val left = total - done
-            if (!open && running && left <= 0) return finished(c, s)
+            val until = if (!running) s.optString("paused") else if (open) s.optString("sub") else "${s.optString("sub")} · ${s.optString("until").replace("%s", hours(c, now + left))}"
+            val own = !capsule(c)
             val b = builder(c, "tiqo_focus", "Focus")
-                .setSmallIcon(R.drawable.ic_stat_notify)
+                .setSmallIcon(R.drawable.ic_stat_tiqo)
                 .setContentTitle(s.optString("title"))
-                .setContentText(if (running) s.optString("sub") else s.optString("paused"))
+                .setContentText(until)
                 .setColor(s.optInt("color"))
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
@@ -183,24 +267,27 @@ class TiqoLive(private val context: Context, messenger: BinaryMessenger) : Metho
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setContentIntent(HomeWidgetLaunchIntent.getActivity(c, MainActivity::class.java, Uri.parse("tiqo://focus")))
             if (running) {
-                b.setShowWhen(true).setUsesChronometer(true).setWhen(if (open) now - done else now + left)
+                b.setShowWhen(true).setUsesChronometer(true).setWhen(if (open) now - done else now + left + 999)
                 if (!open) b.setChronometerCountDown(true)
             } else {
                 b.setShowWhen(false)
             }
-            if (!open) bar(b, done, total, s.optInt("color"))
-            if (running && !s.optBoolean("strict")) b.addAction(action(c, s.optString("pause"), PAUSE))
-            if (!running) b.addAction(action(c, s.optString("resume"), RESUME))
-            b.addAction(action(c, s.optString("finish"), FINISH))
-            promote(b)
-            notes(c).notify(FOCUS_ID, b.build())
-            if (running && !open) {
-                wake(c, DONE, now + left, exact = true)
-                wake(c, TICK, now + (total / 20).coerceAtLeast(60_000), quiet = true)
+            if (own) {
+                b.setStyle(Notification.DecoratedCustomViewStyle())
+                    .setCustomBigContentView(card(c, s, done, total, if (running && !open) s.optString("until").replace("%s", hours(c, now + left)).replaceFirstChar { it.uppercase() } else if (running) s.optString("sub") else s.optString("still"), ticks))
+            } else {
+                if (ticks || !running) b.setLargeIcon(TiqoDots.tile(time(if (open) done else left + 999), running))
+                if (!open) bar(c, b, done, total, if (running) s.optInt("color") else 0xFF9A9BA0.toInt())
+                if (running && !s.optBoolean("strict")) b.addAction(action(c, s.optString("pause"), PAUSE, R.drawable.ic_live_pause))
+                if (!running) b.addAction(action(c, s.optString("resume"), RESUME, R.drawable.ic_live_play))
+                b.addAction(action(c, s.optString("finish"), FINISH, R.drawable.ic_live_check))
+                promote(b)
             }
+            return b.build()
         }
 
         private fun finished(c: Context, s: JSONObject) {
+            TiqoLiveService.stop(remove = true)
             notes(c).cancel(FOCUS_ID)
             alarms(c).cancel(call(c, TICK))
             store(c).edit().remove(FOCUS).apply()
@@ -211,7 +298,7 @@ class TiqoLive(private val context: Context, messenger: BinaryMessenger) : Metho
             @Suppress("DEPRECATION")
             val b = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(c, "tiqo_focus_done")
             else Notification.Builder(c).setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL)
-            notes(c).notify(DONE_ID, b.setSmallIcon(R.drawable.ic_stat_notify)
+            notes(c).notify(DONE_ID, b.setSmallIcon(R.drawable.ic_stat_tiqo)
                 .setContentTitle(s.optString("doneTitle"))
                 .setContentText(s.optString("doneText"))
                 .setColor(s.optInt("color"))
@@ -270,7 +357,7 @@ class TiqoLive(private val context: Context, messenger: BinaryMessenger) : Metho
             val room = on.optString("sub")
             val hour = if (inside) s.optString("until").replace("%s", hours(c, end)) else s.optString("from").replace("%s", hours(c, start))
             val b = builder(c, "tiqo_classes", s.optString("channel"))
-                .setSmallIcon(R.drawable.ic_stat_notify)
+                .setSmallIcon(R.drawable.ic_stat_tiqo)
                 .setContentTitle(on.optString("title"))
                 .setContentText(if (room.isEmpty()) hour else "$hour · $room")
                 .setColor(on.optInt("color"))

@@ -19,6 +19,32 @@ import 'lang.dart';
 import 'nav.dart';
 import 'theme.dart';
 
+void openLiveFocus({required bool study}) {
+  final f = FocusController.instance;
+  if ((study || !destOn(Dest.focus)) && f.subjectId != null && destOn(Dest.study) && (f.stopwatch || f.phase == FocusPhase.work)) return resumeStudy();
+  Nav.instance.go(Dest.focus);
+}
+
+Future<void> finishLiveFocus(BuildContext context, {required bool study}) async {
+  haptic(true);
+  final f = FocusController.instance;
+  if (!await mayFinish(context) || !context.mounted) return;
+  final sub = f.subjectId == null ? null : Vault.instance.subjects[f.subjectId];
+  final before = f.lastSession;
+  f.stop();
+  if (study) {
+    f.setStudy(null);
+    StudyNav.session.value = null;
+  }
+  final last = f.lastSession == before ? null : AppState.instance.sessions[f.lastSession];
+  toast(
+    context,
+    last == null
+        ? tr('Finished. Less than a minute isn\'t saved.', 'Terminado. Menos de un minuto no se guarda.')
+        : tr('Saved: ${studyTime(last.minutes)}${sub == null ? '' : ' of ${sub.name}'}', 'Guardado: ${studyTime(last.minutes)}${sub == null ? '' : ' de ${sub.name}'}'),
+  );
+}
+
 class FocusIsland extends StatefulWidget {
   const FocusIsland({super.key, required this.frame, required this.child, this.lift = 0, this.free = false});
 
@@ -124,30 +150,10 @@ class _FocusIslandState extends State<FocusIsland> with SingleTickerProviderStat
 
   void _open() {
     haptic();
-    final f = _f;
-    if ((_study || !destOn(Dest.focus)) && f.subjectId != null && destOn(Dest.study) && (f.stopwatch || f.phase == FocusPhase.work)) return resumeStudy();
-    Nav.instance.go(Dest.focus);
+    openLiveFocus(study: _study);
   }
 
-  Future<void> _finish() async {
-    haptic(true);
-    final f = _f;
-    if (!await mayFinish(context) || !mounted) return;
-    final sub = f.subjectId == null ? null : Vault.instance.subjects[f.subjectId];
-    final before = f.lastSession;
-    f.stop();
-    if (_study) {
-      f.setStudy(null);
-      StudyNav.session.value = null;
-    }
-    final last = f.lastSession == before ? null : AppState.instance.sessions[f.lastSession];
-    toast(
-      context,
-      last == null
-          ? tr('Finished. Less than a minute isn\'t saved.', 'Terminado. Menos de un minuto no se guarda.')
-          : tr('Saved: ${studyTime(last.minutes)}${sub == null ? '' : ' of ${sub.name}'}', 'Guardado: ${studyTime(last.minutes)}${sub == null ? '' : ' de ${sub.name}'}'),
-    );
-  }
+  Future<void> _finish() => finishLiveFocus(context, study: _study);
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
