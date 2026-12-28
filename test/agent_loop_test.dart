@@ -6,6 +6,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:tiqo/data/app_state.dart';
 import 'package:tiqo/data/vault.dart';
 import 'package:tiqo/logic/assistant.dart';
+import 'package:tiqo/logic/tiqo_context.dart';
 
 Future<(HttpServer, List<String>)> fake(List<String> replies) async {
   final seen = <String>[];
@@ -54,6 +55,34 @@ void main() {
     expect(reply, isNot(contains('<tiqo>')));
     expect(done, hasLength(1));
     expect(s.tasks.values.any((t) => t.title.toLowerCase().contains('repasar física')), isTrue);
+  });
+
+  test('con un libro abierto solo va la página, y lee más si se le pide', () async {
+    final read = <int>[];
+    final book = OpenBook(count: () => 300, at: () => 41, chapters: () => [('Uno', 1), ('Dos', 40)], read: (p) async {
+      read.add(p);
+      return 'texto de la hoja $p';
+    });
+    TiqoContext.book = book;
+    addTearDown(() => TiqoContext.book = null);
+    var (srv, seen) = await fake(['Va de barcos.']);
+    s.setSetting('aiBase:custom', 'http://127.0.0.1:${srv.port}/v1');
+    await askAssistant([ChatMsg('user', '¿Qué significa esto?')]);
+    await srv.close(force: true);
+    expect(read, isEmpty);
+    expect(seen.single, contains('va por la 41'));
+    expect(seen.single, isNot(contains('texto de la hoja')));
+
+    (srv, seen) = await fake(['<tiqo>{"tool":"read_book","args":{"from":40,"to":42}}</tiqo>', 'Resumen.']);
+    addTearDown(() => srv.close(force: true));
+    s.setSetting('aiBase:custom', 'http://127.0.0.1:${srv.port}/v1');
+    final (reply, _) = await askAssistant([ChatMsg('user', 'Resume el capítulo dos')]);
+    expect(read, [40, 41, 42]);
+    expect(seen.last, contains('texto de la hoja 42'));
+    expect(reply, 'Resumen.');
+
+    final part = await OpenBook(count: () => 10, at: () => 1, chapters: () => const [], read: (p) async => 'x' * 50).part(1, 10, 180);
+    expect(part, contains('Sigue desde la'));
   });
 
   test('una acción solo de escritura no gasta otra llamada', () async {
