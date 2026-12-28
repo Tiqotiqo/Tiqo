@@ -162,6 +162,7 @@ class _ReaderPageState extends State<ReaderPage> with SingleTickerProviderStateM
       if (host is RenderBox && host.hasSize) _shift = host.globalToLocal(Offset.zero);
     });
     TiqoContext.show(this, _view);
+    TiqoContext.book = _forTiqo;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) MascotStage.zen.value = true;
     });
@@ -268,6 +269,7 @@ class _ReaderPageState extends State<ReaderPage> with SingleTickerProviderStateM
     _hide?.cancel();
     _warm?.cancel();
     TiqoContext.hide(this);
+    if (TiqoContext.book == _forTiqo) TiqoContext.book = null;
     if (onPhone) WakelockPlus.disable().catchError((_) {});
     if (_keep?.isActive ?? false) {
       _keep!.cancel();
@@ -279,6 +281,17 @@ class _ReaderPageState extends State<ReaderPage> with SingleTickerProviderStateM
     _focus.dispose();
     super.dispose();
   }
+
+  late final _forTiqo = OpenBook(
+    count: () => _pages,
+    at: () => _ctl.now.value == null ? max(1, b.page) : max(1, _pageOf(_ctl.now.value!)),
+    chapters: () => [for (final c in _ctl.outline.value) if (c.depth < 2) (c.title, (c.at * _pages).floor().clamp(0, _pages - 1) + 1)],
+    read: (p) async {
+      final e = _epub, s = _sheets;
+      if (e != null && s == null) return textBetween(e, (e.length * (p - 1) / _pages).round(), (e.length * p / _pages).round());
+      return s == null || p > s.count ? '' : s.textOf(p - 1);
+    },
+  );
 
   TiqoView? _view() {
     final n = _ctl.now.value;
