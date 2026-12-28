@@ -11,6 +11,7 @@ import 'package:tiqo/data/app_state.dart';
 import 'package:tiqo/ui/common.dart' show EmptyState;
 import 'package:tiqo/ui/empty.dart';
 import 'package:tiqo/ui/settings/wallpaper_section.dart';
+import 'package:tiqo/ui/focus/focus_art_clocks.dart';
 import 'package:tiqo/ui/today/day_empty.dart';
 
 void main() {
@@ -64,11 +65,11 @@ void main() {
 
   testWidgets('acabar pronto deja el día por delante, y acabar tarde, el atardecer', (t) async {
     addTearDown(() => DayEmpty.debugHour = null);
-    for (final (hour, scene) in [(11, EmptyScene.sail), (21, EmptyScene.dusk), (1, EmptyScene.dusk)]) {
+    for (final (hour, from, to) in [(11, .2, .5), (21, .75, .95), (1, 1.0, 1.0)]) {
       DayEmpty.debugHour = hour;
       await t.pumpWidget(MaterialApp(home: Material(child: DayEmpty(key: ValueKey(hour), day: DateTime.now(), isToday: true, finished: true))));
       await t.pumpAndSettle();
-      expect(t.widget<EmptyArt>(find.byType(EmptyArt)).scene, scene);
+      expect(t.widget<DayArt>(find.byType(DayArt)).progress, inInclusiveRange(from, to));
     }
   });
 

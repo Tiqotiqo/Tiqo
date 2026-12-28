@@ -90,6 +90,14 @@ class EmptyArt extends StatelessWidget {
   }
 }
 
+class PaintedBoard extends StatelessWidget {
+  const PaintedBoard({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(painter: _CanvasBoard(C.light), child: ClipRRect(borderRadius: BorderRadius.circular(3), child: child));
+}
+
 class _CanvasBoard extends CustomPainter {
   const _CanvasBoard(this.light);
   final bool light;
