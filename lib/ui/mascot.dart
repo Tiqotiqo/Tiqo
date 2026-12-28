@@ -6,7 +6,6 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
 
 import '../app/nav.dart';
@@ -955,9 +954,11 @@ class _BubblePainter extends CustomPainter {
       ..close();
     final m = size.height / 2;
     final left = Path()
-      ..moveTo(1, m - 9)
-      ..quadraticBezierTo(-2, m, -9, m + 6)
-      ..quadraticBezierTo(-1, m + 7, 1, m + 9)
+      ..moveTo(R.lg, m - 8)
+      ..lineTo(3, m - 8)
+      ..quadraticBezierTo(-1, m + 1, -9, m + 6)
+      ..quadraticBezierTo(0, m + 8, 5, m + 9)
+      ..lineTo(R.lg, m + 9)
       ..close();
     final all = Path.combine(PathOperation.union, Path()..addRRect(box), tail.side ? left : beak);
     for (final s in Sh.float) {

@@ -284,7 +284,7 @@ class _AiViewState extends State<AiView> with KeepsPlace {
 
   void _undo() {
     final ok = _run.undo();
-    toast(context, ok ? tr('Undone', 'Deshecho') : tr('You changed something after that: undo it from its place', 'Has cambiado algo después: deshazlo desde su sitio'));
+    toast(context, ok ? tr('Undone', 'Deshecho') : tr('You changed something after that: undo it from its place', 'Has cambiado algo después: deshazlo desde su sitio'), bad: true);
   }
 
   void _new() {

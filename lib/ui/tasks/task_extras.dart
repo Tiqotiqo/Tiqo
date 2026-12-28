@@ -91,7 +91,7 @@ class _NotesEditorState extends State<NotesEditor> {
           MouseRegion(
             onEnter: (_) => setState(() => _h = true),
             onExit: (_) => setState(() => _h = false),
-            child: Stack(children: [SizedBox(width: double.infinity, child: GestureDetector(
+            child: Stack(children: [Container(width: double.infinity, padding: EdgeInsets.only(right: touchUI(context) ? 28 : 0), child: GestureDetector(
               onDoubleTap: _write,
               child: Builder(
                 builder: (context) {
@@ -107,7 +107,7 @@ class _NotesEditorState extends State<NotesEditor> {
                         final title = Uri.decodeComponent(href.substring(10));
                         final n = Vault.instance.notes.values.where((x) => x.title.toLowerCase() == title.toLowerCase()).firstOrNull;
                         if (n == null) {
-                          toast(context, tr('The note "$title" doesn\'t exist', 'No existe la nota «$title»'));
+                          toast(context, tr('The note "$title" doesn\'t exist', 'No existe la nota «$title»'), bad: true);
                           return;
                         }
                         NoteNav.instance.openNote(n.id);
@@ -164,7 +164,7 @@ Future<void> attachFiles(BuildContext context, Task task) async {
     final b = f.bytes;
     if (b == null) continue;
     if (b.length > 25 * 1024 * 1024) {
-      if (context.mounted) toast(context, tr('${f.name} is larger than 25 MB', '${f.name} pesa más de 25 MB'));
+      if (context.mounted) toast(context, tr('${f.name} is larger than 25 MB', '${f.name} pesa más de 25 MB'), bad: true);
       continue;
     }
     AppState.instance.attach(task, f.name, b);
@@ -211,7 +211,7 @@ class AttachmentsSection extends StatelessWidget {
             onTap: () {
               final b = s.fileBytes(a.id);
               if (b == null) {
-                toast(context, tr('The file is no longer available', 'El archivo ya no está disponible'));
+                toast(context, tr('The file is no longer available', 'El archivo ya no está disponible'), bad: true);
               } else {
                 openBytes(context, a.name, b);
               }

@@ -31,7 +31,7 @@ extension _StudyDesk on _StudySessionState {
     final face = focusFace(AppState.instance);
     final locked = f.strict && f.running && !f.stopwatch;
     final working = f.stopwatch || f.phase == FocusPhase.work;
-    final room = h - (face == 'ring' ? 350 : 395);
+    final room = h - (face == 'brush' ? 350 : 395);
     return ClipRRect(
       borderRadius: BorderRadius.circular(R.xl),
       child: ColoredBox(

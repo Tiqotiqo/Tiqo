@@ -45,7 +45,7 @@ class _VoiceSettingsState extends State<VoiceSettings> {
     final ok = await say();
     if (!mounted || _hearing != key) return;
     setState(() => _hearing = null);
-    if (!ok) toast(context, tr('This voice couldn\'t speak.', 'Esta voz no ha podido hablar.'));
+    if (!ok) toast(context, tr('This voice couldn\'t speak.', 'Esta voz no ha podido hablar.'), bad: true);
   }
 
   Future<void> _download(VoiceOffer o) async {
@@ -65,7 +65,7 @@ class _VoiceSettingsState extends State<VoiceSettings> {
     final model = paths.where((p) => p.toLowerCase().endsWith('.onnx')).firstOrNull;
     final config = paths.where((p) => p.toLowerCase().endsWith('.json')).firstOrNull ?? (model == null ? null : _v.besides(model));
     if (model == null || config == null) {
-      return toast(context, tr('Choose both files together: the .onnx and its .onnx.json.', 'Elige los dos archivos a la vez: el .onnx y su .onnx.json.'));
+      return toast(context, tr('Choose both files together: the .onnx and its .onnx.json.', 'Elige los dos archivos a la vez: el .onnx y su .onnx.json.'), bad: true);
     }
     final name = model.split(RegExp(r'[/\\]')).last.replaceFirst(RegExp(r'\.onnx$', caseSensitive: false), '');
     final v = await _v.addOwn(model, config, name: name);

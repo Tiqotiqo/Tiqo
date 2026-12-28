@@ -350,7 +350,7 @@ class _CardsTabState extends State<_CardsTab> {
     final own = {for (final i in s.items) if (i.kind == 'note') i.ref};
     bool mine(Note n) => own.contains(n.id) || n.folder == 'Estudios/${s.name}' || n.folder.startsWith('Estudios/${s.name}/');
     final notes = [for (final n in v.notes.values) if (n.body.trim().isNotEmpty) n]..sort((a, b) => mine(a) != mine(b) ? (mine(a) ? -1 : 1) : b.updated.compareTo(a.updated));
-    if (notes.isEmpty) return toast(context, tr('You have no notes yet. Try pasting a list.', 'Aún no tienes notas. Prueba a pegar una lista.'));
+    if (notes.isEmpty) return toast(context, tr('You have no notes yet. Try pasting a list.', 'Aún no tienes notas. Prueba a pegar una lista.'), bad: true);
     final id = await pickSq<String>(context, tr('Which note?', '¿De qué nota?'), [for (final n in notes.take(200)) (n.id, n.title.isEmpty ? tr('Untitled', 'Sin título') : n.title)], icon: Ic.notebook);
     final n = id == null ? null : v.notes[id];
     if (n == null || !mounted) return;

@@ -196,7 +196,7 @@ class ChatComposer extends StatelessWidget {
     final best = bestAim(m, v, now);
     final aims = allAims(v);
     if (best == null || aims.isEmpty) {
-      toast(context, tr('Add a subject or a note first', 'Añade antes una asignatura o una nota'));
+      toast(context, tr('Add a subject or a note first', 'Añade antes una asignatura o una nota'), bad: true);
       return;
     }
     final rest = [for (final a in aims) if (a.view.title != best.view.title && (m.id != 'plan' || a.color != null)) a].take(14);

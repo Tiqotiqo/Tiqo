@@ -713,7 +713,7 @@ extension _ThingActs on _SubjectPageState {
     if (text.isEmpty) {
       final img = await pastedImage();
       if (!mounted) return;
-      if (img == null) return toast(context, tr('There is nothing to paste', 'No hay nada que pegar'));
+      if (img == null) return toast(context, tr('There is nothing to paste', 'No hay nada que pegar'), bad: true);
       return takeFiles([('${tr('Image', 'Imagen')} ${_stamp()}.png', img.bytes!)], topicId);
     }
     final lines = [for (final l in text.split(RegExp(r'\r?\n'))) if (l.trim().isNotEmpty) l.trim()];
@@ -764,7 +764,7 @@ extension _ThingActs on _SubjectPageState {
   Future<void> openThing(_Thing t) async {
     final i = t.item;
     if (i == null) return peekAt(t.key);
-    if (t.lost) return toast(context, tr('It was deleted. You can remove it from here.', 'Se borró. Puedes quitarlo de aquí.'));
+    if (t.lost) return toast(context, tr('It was deleted. You can remove it from here.', 'Se borró. Puedes quitarlo de aquí.'), bad: true);
     switch (i.kind) {
       case 'link':
         if (!await openExternal(i.ref) && mounted) toast(context, tr('Couldn\'t open the link', 'No se pudo abrir el enlace'), bad: true);
