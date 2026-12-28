@@ -129,6 +129,63 @@ void main() {
     await _close(t);
   });
 
+  testWidgets('en el móvil, solo el reloj: los botones se van solos, vuelven con un toque y nada se pisa', (t) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    final s = await _boot(t);
+    final calls = <String>[];
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (c) async {
+      if (c.method.contains('SystemUIMode') || c.method.contains('Orientations')) calls.add('${c.method} ${c.arguments}');
+      return null;
+    });
+    t.view.physicalSize = const Size(412, 892);
+    await _calm(t);
+    openZen(t.element(find.byType(FocusView)));
+    await _calm(t);
+    expect(calls.join(), contains('immersiveSticky'));
+    expect(find.byType(Mascot), findsNothing);
+    final f = FocusController.instance;
+    final play = find.byType(PlayButton);
+    double seen() => t.widget<AnimatedOpacity>(find.ancestor(of: play, matching: find.byType(AnimatedOpacity)).first).opacity;
+    final bad = <String>[];
+    for (final size in const [Size(412, 892), Size(360, 640), Size(320, 568), Size(892, 412), Size(640, 360), Size(568, 320)]) {
+      t.view.physicalSize = size;
+      for (final (face, _) in focusFaces) {
+        s.setSetting('focusFace', face);
+        await _calm(t);
+        final ex = t.takeException();
+        if (ex != null) bad.add('$face a $size: ${'$ex'.split('\n').first}');
+        final clock = t.getRect(find.byType(FocusClock));
+        if (clock.left < 0 || clock.top < 0 || clock.right > size.width) bad.add('$face a $size: el reloj se sale $clock');
+        if (clock.overlaps(t.getRect(play))) bad.add('$face a $size: el reloj pisa los botones $clock');
+      }
+    }
+    expect(bad, isEmpty);
+    s.setSetting('focusFace', 'dots');
+    t.view.physicalSize = const Size(412, 892);
+    await _calm(t);
+    await t.tap(play);
+    expect(f.running, isTrue);
+    await t.pump(const Duration(seconds: 5));
+    expect(seen(), 0);
+    await t.tapAt(const Offset(200, 120));
+    await t.pump(const Duration(milliseconds: 600));
+    expect(seen(), 1);
+    await t.tap(play);
+    await t.pump(const Duration(seconds: 6));
+    expect((f.running, seen()), (false, 1), reason: 'en pausa los botones se quedan');
+    calls.clear();
+    await t.tap(find.byTooltip('Girar la pantalla'));
+    expect(calls.join(), contains('landscape'));
+    await t.tap(find.byTooltip('Salir'));
+    await _calm(t);
+    expect(play, findsOneWidget);
+    expect(calls.join(), contains('edgeToEdge'));
+    expect(MascotStage.zen.value, isFalse);
+    f.reset();
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null);
+    await _close(t);
+  });
+
   testWidgets('la sugerencia elige y pone el reloj en marcha en un toque; en el descanso no se pregunta nada', (t) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     await _boot(t);

@@ -165,6 +165,7 @@ abstract final class Ic {
   static const repeat = SolarIconsOutline.repeat;
   static const robot = SolarIconsOutline.cpuBolt;
   static const rotateCcw = SolarIconsOutline.restart;
+  static const turnPhone = SolarIconsOutline.smartphoneRotateAngle;
   static const search = SolarIconsOutline.magnifier;
   static const settings = SolarIconsOutline.settings;
   static const settings2 = SolarIconsOutline.settingsMinimalistic;

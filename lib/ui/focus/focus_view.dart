@@ -23,6 +23,7 @@ import 'focus_art_clocks.dart';
 import 'focus_faces.dart';
 import 'focus_scene.dart' show SceneShade;
 import 'focus_tasks.dart';
+import '../../app/float_room.dart';
 import '../../app/icons.dart';
 import '../motion/calm_ticker.dart';
 import '../pickers.dart';
@@ -469,7 +470,9 @@ class FocusView extends StatelessWidget {
           ),
         ),
         const SizedBox(width: Sp.sm),
-        if (c.maxWidth < 600)
+        if (c.maxWidth < 600) ...[
+          MRound(Ic.maximize2, tip: tr('Only the clock', 'Solo el reloj'), onTap: () => openZen(context)),
+          const SizedBox(width: Sp.sm),
           MRound(
             Ic.slidersHorizontal,
             tip: tr('Options', 'Opciones'),
@@ -477,15 +480,15 @@ class FocusView extends StatelessWidget {
               final v = await showMActions<String>(context, [
                 MAction('look', tr('Clock and background', 'Reloj y fondo'), icon: Ic.palette),
                 MAction('settings', tr('Settings and log', 'Ajustes y registro'), icon: Ic.slidersHorizontal),
-                MAction('zen', tr('Zen mode', 'Modo Zen'), icon: Ic.maximize2, group: 1),
+                MAction('turn', tr('Turn the screen', 'Girar la pantalla'), icon: Ic.turnPhone, group: 1),
               ]);
               if (!context.mounted) return;
               if (v == 'look') editFocusLook(context);
               if (v == 'settings') _settingsSheet(context);
-              if (v == 'zen') openZen(context);
+              if (v == 'turn') openZen(context, turned: true);
             },
-          )
-        else
+          ),
+        ] else
         AnimatedContainer(
           duration: Mo.base,
           padding: const EdgeInsets.all(2),
@@ -505,10 +508,12 @@ class FocusView extends StatelessWidget {
       ]);
       final panel = focusTasksOpen(s) && c.maxWidth >= 760;
       final flat = touchUI(context) && c.maxHeight < 500;
-      final stage = Stack(children: [
-        Positioned.fill(child: GestureDetector(behavior: HitTestBehavior.opaque, onDoubleTap: () => openZen(context), child: const FocusBackdrop())),
+      final low = !flat && c.maxWidth < 600 && c.maxHeight < 700;
+      final up = MediaQuery.sizeOf(context).width < 600 ? TopRoom.of(context) : 0.0;
+      final stage = Stack(clipBehavior: up > 0 ? Clip.none : Clip.hardEdge, children: [
+        Positioned.fill(top: -up, child: GestureDetector(behavior: HitTestBehavior.opaque, onDoubleTap: () => openZen(context), child: scene && up > 0 ? AnnotatedRegion<SystemUiOverlayStyle>(value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent, systemNavigationBarColor: Colors.transparent), child: const FocusBackdrop()) : const FocusBackdrop())),
         Positioned(
-          top: c.maxWidth < 600 ? Sp.sm : Sp.lg,
+          top: c.maxWidth < 600 ? M.top : Sp.lg,
           left: c.maxWidth < 600 ? M.side : Sp.xl + 2,
           right: c.maxWidth < 600 ? M.side : Sp.xl + 2,
           child: DragArea(child: bar),
@@ -516,10 +521,10 @@ class FocusView extends StatelessWidget {
         Center(
           child: SingleChildScrollView(
             hitTestBehavior: HitTestBehavior.deferToChild,
-            padding: EdgeInsets.fromLTRB(Sp.xl, flat ? 26 : 72, panel ? 360 : Sp.xl, flat ? 104 : Sp.x3),
+            padding: EdgeInsets.fromLTRB(Sp.xl, flat ? 26 : (low ? 56 : 72), panel ? 360 : Sp.xl, flat || low ? 104 : Sp.x3),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               SceneShade(child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Row(mainAxisSize: MainAxisSize.min, children: [
+              if (!f.stopwatch) Row(mainAxisSize: MainAxisSize.min, children: [
                 for (var i = 0; i < cycles; i++)
                   AnimatedContainer(
                     duration: Mo.slow,
@@ -541,7 +546,7 @@ class FocusView extends StatelessWidget {
                     style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w500, letterSpacing: .2, color: scene ? ink.muted : tq.muted)),
               ),
               ])),
-              SizedBox(height: flat ? Sp.sm : Sp.xl),
+              SizedBox(height: flat ? Sp.sm : (low ? Sp.md : Sp.xl)),
               GestureDetector(
                 onDoubleTap: () {
                   if (f.running && f.strict && f.phase == FocusPhase.work && !f.stopwatch) return;
@@ -590,16 +595,14 @@ class FocusView extends StatelessWidget {
                 const SizedBox(height: Sp.sm),
                 Btn(resting ? tr('Add a note', 'Añadir una nota') : tr('${last.minutes} min session saved · Add note', 'Sesión de ${last.minutes} min guardada · Añadir nota'), icon: Ic.pencilLine, ghost: !scene, dense: true, onTap: () => _noteLast(context)),
               ],
-              const SizedBox(height: Sp.xl),
-              if (!flat && todaySessions.isNotEmpty) ...[
-                SizedBox(width: min(c.maxWidth - 48 - (panel ? 340 : 0), 420), child: SceneShade(child: _DaySessions(todaySessions, ink: ink))),
-                const SizedBox(height: Sp.xs),
-              ],
+              SizedBox(height: low ? Sp.sm : Sp.xl),
+              SceneShade(child: Column(mainAxisSize: MainAxisSize.min, children: [
+              if (!flat && todaySessions.isNotEmpty) SizedBox(width: min(c.maxWidth - 72 - (panel ? 340 : 0), 420), child: _DaySessions(todaySessions, ink: ink)),
               Hover(
                 onTap: () => _settingsSheet(context),
                 r: R.md,
                 padding: const EdgeInsets.symmetric(horizontal: Sp.md, vertical: Sp.sm),
-                builder: (_) => SceneShade(child: Text.rich(
+                builder: (_) => Text.rich(
                   TextSpan(children: [
                     TextSpan(text: tr('Today ', 'Hoy llevas '), style: TextStyle(color: ink.faint)),
                     TextSpan(text: studyTime(todayMin)),
@@ -611,8 +614,9 @@ class FocusView extends StatelessWidget {
                   ]),
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: ink.text, fontFeatures: [FontFeature.tabularFigures()]),
-                )),
+                ),
               ),
+              ])),
             ]),
           ),
         ),
@@ -1146,6 +1150,7 @@ class FocusClock extends StatelessWidget {
       'plain' => PlainFace.inkWidth(context, text, w, maxHeight, plain),
       _ => DotMatrixText.inkWidth(text, w, maxPitch: pitch),
     };
+    Widget line(double room) => DotProgress(value: f.progress, color: color, ghost: ink.scene ? ink.ghost : null, count: min(dots, max(8, room ~/ 12)), running: f.running, spread: true);
     final body = Column(mainAxisSize: MainAxisSize.min, children: [
       ConstrainedBox(
         constraints: BoxConstraints(maxWidth: w),
@@ -1154,34 +1159,28 @@ class FocusClock extends StatelessWidget {
           child: KeyedSubtree(
             key: ValueKey(face),
             child: switch (face) {
-              'ring' => RingFace(text: text, progress: f.progress, color: color, on: on, track: on.withValues(alpha: ink.scene ? .2 : .09), limit: min(zen ? 520 : 340, maxHeight)),
-              'canvas' || 'day' || 'brush' => ArtFace(
-                  face: face,
-                  text: text,
-                  progress: face == 'canvas' && !f.stopwatch && f.phase != FocusPhase.work ? 1 : f.progress,
-                  color: color,
-                  on: on,
-                  track: on.withValues(alpha: ink.scene ? .2 : .09),
-                  painting: canvasPainting(AppState.instance, f.phase == FocusPhase.work ? f.cycle : f.cycle - 1),
-                  maxWidth: min(w, zen ? 900 : 560),
-                  maxHeight: min(zen ? 640 : 380, maxHeight),
-                ),
+              'brush' => BrushFace(text: text, progress: f.progress, color: color, on: on, track: on.withValues(alpha: ink.scene ? .2 : .09), size: min(min(w, zen ? 900 : 560), min(zen ? 640 : 380, maxHeight))),
               'cards' => CardsFace(text: text, dark: ink.scene || !C.light, limit: w, maxHeight: maxHeight),
               'plain' => PlainFace(text: text, on: on, size: plain, maxHeight: maxHeight),
-              _ => DotMatrixText(text: text, on: on, off: on.withValues(alpha: ink.scene ? .1 : (zen ? .08 : .06)), maxPitch: pitch),
+              _ => DotMatrixText(text: text, on: on, shade: ink.scene, off: on.withValues(alpha: ink.scene ? .1 : (zen ? .08 : .06)), maxPitch: pitch),
             },
           ),
         ),
       ),
       if (!faceTells(face)) ...[
         SizedBox(height: zen ? 20 : Sp.xl),
-        SizedBox(
-          width: bar,
-          child: DotProgress(value: f.progress, color: color, ghost: ink.scene ? ink.ghost : null, count: min(dots, max(8, bar ~/ 12)), running: f.running, spread: true),
-        ),
+        if (face == 'cards' && ink.scene)
+          Container(
+            width: bar,
+            padding: EdgeInsets.symmetric(horizontal: bar * .035, vertical: Sp.sm),
+            decoration: BoxDecoration(color: const Color(0xFF1E1E1E), borderRadius: BorderRadius.circular(R.pill)),
+            child: line(bar * .93),
+          )
+        else
+          SizedBox(width: bar, child: line(bar)),
       ],
     ]);
-    return ClockSpot(child: face == 'canvas' || face == 'day' ? body : SceneShade(big: true, thin: !const {'ring', 'cards', 'plain', 'brush'}.contains(face), child: body));
+    return ClockSpot(child: face == 'cards' ? body : SceneShade(child: body));
   }
 }
 
@@ -1260,17 +1259,164 @@ class PlayButton extends StatelessWidget {
   }
 }
 
-void openZen(BuildContext context) {
+void openZen(BuildContext context, {bool turned = false}) {
+  final phone = touchUI(context) && MediaQuery.sizeOf(context).shortestSide < 600;
   Navigator.of(context).push(PageRouteBuilder(
     opaque: true,
     transitionDuration: Mo.panel,
     reverseTransitionDuration: Mo.base,
-    pageBuilder: (_, __, ___) => const _Zen(),
+    pageBuilder: (_, __, ___) => phone ? _ZenPhone(turned: turned) : const _Zen(),
     transitionsBuilder: (_, a, __, child) => FadeTransition(
       opacity: a,
       child: ScaleTransition(scale: Tween(begin: 1.02, end: 1.0).animate(CurvedAnimation(parent: a, curve: Mo.settle)), child: child),
     ),
   ));
+}
+
+class _ZenPhone extends StatefulWidget {
+  const _ZenPhone({required this.turned});
+  final bool turned;
+
+  @override
+  State<_ZenPhone> createState() => _ZenPhoneState();
+}
+
+class _ZenPhoneState extends State<_ZenPhone> {
+  late bool _turned = widget.turned;
+  bool _ui = true;
+  Timer? _hide;
+
+  @override
+  void initState() {
+    super.initState();
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    if (_turned) _turn();
+    if (FocusController.instance.running) WakelockPlus.enable().catchError((_) {});
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) MascotStage.zen.value = true;
+    });
+    _wait();
+  }
+
+  @override
+  void dispose() {
+    _hide?.cancel();
+    _restore();
+    WidgetsBinding.instance.addPostFrameCallback((_) => MascotStage.zen.value = false);
+    super.dispose();
+  }
+
+  void _restore() {
+    SystemChrome.setPreferredOrientations(const []);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  }
+
+  void _turn() => SystemChrome.setPreferredOrientations(_turned ? const [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight] : const [DeviceOrientation.portraitUp]);
+
+  void _wait() {
+    _hide?.cancel();
+    _hide = Timer(const Duration(seconds: 4), () {
+      if (mounted && FocusController.instance.running) setState(() => _ui = false);
+    });
+  }
+
+  void _show([bool? on]) {
+    setState(() => _ui = on ?? !_ui);
+    if (_ui) _wait();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final f = context.watch<FocusController>();
+    final s = context.watch<AppState>();
+    final tq = Tq.of(context), ink = FocusInk.of(s);
+    final ui = _ui || !f.running;
+    return PopScope(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) _restore();
+      },
+      child: FocusSceneScope(
+        child: Scaffold(
+          backgroundColor: tq.dark ? C.bg : tq.bg,
+          body: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _show,
+            child: LayoutBuilder(builder: (context, c) {
+              final flat = c.maxWidth > c.maxHeight;
+              final foot = flat ? 100.0 : 150.0;
+              return Stack(children: [
+                const Positioned.fill(child: FocusBackdrop()),
+                Positioned.fill(
+                  bottom: flat ? foot - Sp.md : 0,
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: RepaintBoundary(
+                        child: FocusClock(
+                          maxWidth: flat ? min(c.maxWidth - 200, 760) : c.maxWidth - Sp.xl * 2,
+                          maxHeight: max(60, flat ? c.maxHeight - foot - Sp.xl : c.maxHeight - foot * 2),
+                          dots: flat ? 56 : 32,
+                          face: focusFace(s),
+                          zen: true,
+                          ink: ink,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: flat ? Sp.lg : Sp.x3 + Sp.lg,
+                  child: AnimatedOpacity(
+                    opacity: ui ? 1 : 0,
+                    duration: Mo.slow,
+                    child: IgnorePointer(
+                      ignoring: !ui,
+                      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        RoundGlass(
+                          icon: Ic.rotateCcw,
+                          tip: tr('Restart', 'Reiniciar'),
+                          visible: true,
+                          onTap: () {
+                            haptic();
+                            f.reset();
+                            _show(true);
+                          },
+                        ),
+                        const SizedBox(width: Sp.xl),
+                        Listener(onPointerUp: (_) => _show(true), child: PlayButton(f: f, color: ink.live(phaseColor(f, tq)))),
+                        const SizedBox(width: Sp.xl),
+                        RoundGlass(
+                          icon: Ic.turnPhone,
+                          tip: tr('Turn the screen', 'Girar la pantalla'),
+                          visible: true,
+                          onTap: () {
+                            _turned = !flat;
+                            _turn();
+                            _show(true);
+                          },
+                        ),
+                      ]),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: Sp.xl,
+                  right: Sp.xl,
+                  child: AnimatedOpacity(
+                    opacity: ui ? 1 : 0,
+                    duration: Mo.slow,
+                    child: IgnorePointer(ignoring: !ui, child: RoundGlass(icon: Ic.minimize2, tip: tr('Exit', 'Salir'), visible: true, onTap: () => Navigator.of(context).maybePop())),
+                  ),
+                ),
+              ]);
+            }),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _Zen extends StatefulWidget {
@@ -1586,7 +1732,7 @@ class _FocusSettingsPage extends StatelessWidget {
         padding: EdgeInsets.only(top: pad.top),
         child: EdgeFade(
           child: ListView(
-            padding: EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, pad.bottom + Sp.x2),
+            padding: EdgeInsets.fromLTRB(M.side, M.top, M.side, pad.bottom + Sp.x2),
             children: [
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 MRound(Ic.chevronLeft, tip: tr('Back', 'Atrás'), onTap: () => Navigator.of(context).maybePop()),

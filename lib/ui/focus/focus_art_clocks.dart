@@ -354,35 +354,21 @@ class _BrushRingPainter extends CustomPainter {
 
 const _digits = TextStyle(fontWeight: FontWeight.w500, height: 1, fontFeatures: [FontFeature.tabularFigures()]);
 
-class ArtFace extends StatelessWidget {
-  const ArtFace({super.key, required this.face, required this.text, required this.progress, required this.color, required this.on, required this.track, required this.painting, required this.maxWidth, required this.maxHeight});
-  final String face, text;
-  final double progress, maxWidth, maxHeight;
+class BrushFace extends StatelessWidget {
+  const BrushFace({super.key, required this.text, required this.progress, required this.color, required this.on, required this.track, required this.size});
+  final String text;
+  final double progress, size;
   final Color color, on, track;
-  final FocusPainting painting;
 
   @override
-  Widget build(BuildContext context) {
-    if (face == 'brush') {
-      final d = min(maxWidth, maxHeight);
-      return BrushRing(
+  Widget build(BuildContext context) => BrushRing(
         progress: progress,
         color: color,
         track: track,
-        size: d,
+        size: size,
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: d * .18),
-          child: FittedBox(fit: BoxFit.scaleDown, child: Text(text, maxLines: 1, style: _digits.copyWith(fontSize: d * .19, letterSpacing: -d * .006, color: on))),
+          padding: EdgeInsets.symmetric(horizontal: size * .18),
+          child: FittedBox(fit: BoxFit.scaleDown, child: Text(text, maxLines: 1, style: _digits.copyWith(fontSize: size * .19, letterSpacing: -size * .006, color: on))),
         ),
       );
-    }
-    Widget art(double w) => face == 'day' ? DayArt(progress: progress, width: w) : CanvasArt(painting: painting, progress: progress, width: w);
-    Widget time(double h) => SceneShade(big: true, child: SizedBox(height: h, child: FittedBox(fit: BoxFit.scaleDown, child: Text(text, maxLines: 1, style: _digits.copyWith(fontSize: h, letterSpacing: -h * .03, color: on)))));
-    if (maxHeight < 150) {
-      final w = min(maxHeight * _cw / _ch, maxWidth * .5);
-      return Row(mainAxisSize: MainAxisSize.min, children: [art(w), const SizedBox(width: Sp.lg), Flexible(child: time(min(56, maxHeight)))]);
-    }
-    final digits = (maxHeight * .2).clamp(34.0, 84.0), w = min(maxWidth, (maxHeight - digits - Sp.lg) * _cw / _ch);
-    return Column(mainAxisSize: MainAxisSize.min, children: [art(w), const SizedBox(height: Sp.lg), time(digits)]);
-  }
 }
