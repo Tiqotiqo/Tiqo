@@ -143,7 +143,11 @@ class _AppIslandState extends State<AppIsland> with TickerProviderStateMixin {
     }
     setState(() => _item = next);
     _go(_in, 1);
-    if (isNew || _wide) _expand();
+    if (isNew || _wide) {
+      _expand();
+    } else if (!_wide) {
+      AppIsland.resting.value = true;
+    }
   }
 
   void _expand() {
@@ -159,7 +163,10 @@ class _AppIslandState extends State<AppIsland> with TickerProviderStateMixin {
     _rest?.cancel();
     if (_r.pending.isEmpty) return _drop();
     AppIsland.resting.value = true;
-    setState(() => _wide = false);
+    setState(() {
+      _wide = _focusDone = false;
+      _item = _pick() ?? _item;
+    });
     _go(_open, 0);
   }
 
@@ -194,11 +201,15 @@ class _AppIslandState extends State<AppIsland> with TickerProviderStateMixin {
               scale: .8 + .2 * i,
               child: DecoratedBox(
                 decoration: BoxDecoration(borderRadius: BorderRadius.circular(_radius(o)), boxShadow: Sh.modal),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(_radius(o)),
-                  child: ColoredBox(
-                    color: Colors.black,
-                    child: _Grow(from: _pill, v: o, child: child!),
+                child: DecoratedBox(
+                  position: DecorationPosition.foreground,
+                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(_radius(o)), border: Border.all(color: C.light ? Colors.transparent : Isl.line)),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(_radius(o)),
+                    child: ColoredBox(
+                      color: Colors.black,
+                      child: _Grow(from: _pill, v: o, child: child!),
+                    ),
                   ),
                 ),
               ),
@@ -233,7 +244,7 @@ class _AppIslandState extends State<AppIsland> with TickerProviderStateMixin {
     );
   }
 
-  static double _radius(double v) => lerpDouble(_pill.height / 2, 30, v.clamp(0.0, 1.0))!;
+  double _radius(double v) => lerpDouble(_pill.height / 2, 30, v.clamp(0.0, 1.0))!;
 
   Widget _faded(bool on, Widget child) => IgnorePointer(
         ignoring: !on,
