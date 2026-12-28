@@ -14,6 +14,7 @@ import '../../mobile/m_sheet.dart';
 import '../common.dart';
 import '../kit.dart';
 import '../tasks/task_detail.dart';
+import '../tasks/task_fx.dart' show TaskSpot;
 import '../../app/lang.dart';
 import '../../app/theme.dart' show appFont;
 import '../../app/nav.dart';
@@ -244,7 +245,7 @@ class _TimelinePhoneState extends State<TimelinePhone> {
 
     final scaleKey = _scales.entries.reduce((a, b) => (a.value - _dw).abs() < (b.value - _dw).abs() ? a : b).key;
     final toolbar = Padding(
-      padding: const EdgeInsets.fromLTRB(M.side, 2, M.side, 10),
+      padding: const EdgeInsets.fromLTRB(M.side, M.top, M.side, 10),
       child: Row(children: [
         Expanded(
           child: SegTabs<String>(
@@ -571,7 +572,7 @@ class _TimelinePhoneState extends State<TimelinePhone> {
             child: AnimatedScale(
               scale: dragging && mode == 'move' ? 1.04 : 1,
               duration: Mo.fast,
-              child: ms
+              child: TaskSpot(id: t.id, child: ms
                   ? Transform.rotate(
                       angle: math.pi / 4,
                       child: Container(
@@ -597,7 +598,7 @@ class _TimelinePhoneState extends State<TimelinePhone> {
                         if (w >= 24)
                           Positioned(left: 9, top: 0, bottom: 0, child: Center(child: Container(width: 7, height: 7, decoration: BoxDecoration(shape: BoxShape.circle, color: done ? C.ghost : c)))),
                       ]),
-                    ),
+                    )),
             ),
           ),
         ),

@@ -236,7 +236,7 @@ Future<Board?> importCanvas(BuildContext context) async {
   if (f == null || bytes == null) return null;
   final canvas = f.name.toLowerCase().endsWith('.canvas') || f.name.toLowerCase().endsWith('.json') ? parseCanvas(bytes, resolve: canvasFiles(f.path)) : null;
   if (canvas == null) {
-    if (context.mounted) toast(context, tr('That file isn\'t a canvas', 'Ese archivo no es un lienzo'));
+    if (context.mounted) toast(context, tr('That file isn\'t a canvas', 'Ese archivo no es un lienzo'), bad: true);
     return null;
   }
   final v = Vault.instance;
@@ -1050,7 +1050,7 @@ class _BoardEditorState extends State<BoardEditor> with SingleTickerProviderStat
         children: [
           if (MediaQuery.sizeOf(context).width < 600)
             Padding(
-              padding: const EdgeInsets.fromLTRB(M.side, 8, M.side, 10),
+              padding: const EdgeInsets.fromLTRB(M.side, M.top, M.side, 10),
               child: Row(
                 children: [
                   MRound(Ic.chevronLeft, tip: tr('Back', 'Volver'), onTap: widget.onBack),
@@ -2320,10 +2320,12 @@ class _Dots extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
     canvas.drawRect(rect, Paint()..color = C.light ? C.s3 : C.bg);
-    if (!C.light) canvas.drawRect(
-      rect,
-      Paint()..shader = RadialGradient(center: const Alignment(0, -.35), radius: 1.1, colors: [Colors.white.withValues(alpha: .035), Colors.white.withValues(alpha: 0)]).createShader(rect),
-    );
+    if (!C.light) {
+      canvas.drawRect(
+        rect,
+        Paint()..shader = RadialGradient(center: const Alignment(0, -.35), radius: 1.1, colors: [Colors.white.withValues(alpha: .035), Colors.white.withValues(alpha: 0)]).createShader(rect),
+      );
+    }
     var g = 28.0 * zoom;
     while (g < 16) {
       g *= 2;

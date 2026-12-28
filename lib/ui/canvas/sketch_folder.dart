@@ -324,7 +324,7 @@ Future<String?> askFolder(BuildContext context, {String? from}) async {
       hint: tr('Class notes, Projects…', 'Apuntes, Proyectos…'), initial: from ?? '', ok: from == null ? tr('Create', 'Crear') : null);
   if (name == null || name == from || !context.mounted) return null;
   if (name == '★' || Vault.instance.sketchFolders.any((f) => f != from && foldEq(f, name))) {
-    toast(context, tr('There is already a folder with that name', 'Ya hay una carpeta con ese nombre'));
+    toast(context, tr('There is already a folder with that name', 'Ya hay una carpeta con ese nombre'), bad: true);
     return null;
   }
   return name;

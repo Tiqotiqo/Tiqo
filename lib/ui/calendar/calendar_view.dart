@@ -219,7 +219,7 @@ class _CalendarViewState extends State<CalendarView> {
     ]);
     return Focus(autofocus: wide, onKeyEvent: _key, child: Column(children: [
       Padding(
-        padding: wide ? const EdgeInsets.fromLTRB(_edge, Sp.xl, Sp.lg + 2, Sp.md) : const EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, Sp.md),
+        padding: wide ? const EdgeInsets.fromLTRB(_edge, Sp.xl, Sp.lg + 2, Sp.md) : const EdgeInsets.fromLTRB(M.side, M.top, M.side, Sp.md),
         child: LayoutBuilder(builder: (context, c) {
           final low = MediaQuery.sizeOf(context).height < 480;
           final one = c.maxWidth >= (low ? 700 : 1000) * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
