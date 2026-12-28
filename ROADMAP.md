@@ -21,6 +21,7 @@ Where Tiqotiqo is and where it's going. Nothing here has a fixed date: things mo
 - [x] Boards with cards, groups and arrows
 - [x] Studies: subjects with covers, topics, exams, grades and a weekly schedule
 - [x] Files with a PDF viewer and marks
+- [x] Library with your books and a reader for EPUB and PDF
 
 **Everywhere, and private**
 - [x] Android, Windows and Linux
@@ -36,7 +37,9 @@ Where Tiqotiqo is and where it's going. Nothing here has a fixed date: things mo
 The goal is an app that feels quiet and effortless, where every screen follows the same rules.
 - [ ] Fewer, consistent text styles, colors, corners and timings across the whole app
 - [ ] Smoother, faster navigation and lighter screens on low-end phones
-- [ ] Themes with light mode, accent strength and an optional paper texture
+- [x] Light mode, colour themes and accent strength
+- [ ] Focus on the phone, redrawn from scratch
+- [ ] Sticky notes that look good everywhere, starting with the ones on a subject
 - [x] Interface scale for small and large screens
 - [ ] Keyboard shortcuts in every section
 

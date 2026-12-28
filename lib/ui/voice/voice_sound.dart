@@ -47,10 +47,7 @@ class _DeviceSound extends VoiceSound {
   Future<void> pause() => _p.pause().timeout(_limit);
   @override
   Future<void> seek(Duration to) async {
-    try {
-      await _p.seek(to).timeout(const Duration(seconds: 2));
-    } on TimeoutException {
-    }
+    await _p.seek(to).timeout(const Duration(seconds: 2), onTimeout: () {});
   }
 
   @override
