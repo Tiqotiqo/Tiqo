@@ -14,7 +14,7 @@ void main() {
           dim: .5,
           child: const Stack(children: [
             SceneShadeLayer(),
-            Center(child: SceneShade(big: true, thin: true, child: SizedBox(width: 400, height: 200))),
+            Center(child: SceneShade(child: SizedBox(width: 400, height: 200))),
           ]),
         ),
       ));

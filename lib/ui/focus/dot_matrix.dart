@@ -33,11 +33,12 @@ List<List<bool>> _grid(String text) {
 }
 
 class DotMatrixText extends StatefulWidget {
-  const DotMatrixText({super.key, required this.text, required this.on, required this.off, this.glow, this.maxPitch = 22});
+  const DotMatrixText({super.key, required this.text, required this.on, required this.off, this.shade = false, this.maxPitch = 22});
   final String text;
   final Color on;
   final Color off;
-  final Color? glow;
+
+  final bool shade;
   final double maxPitch;
 
   static double inkWidth(String text, double maxWidth, {double maxPitch = 22}) {
@@ -81,7 +82,7 @@ class _DotMatrixTextState extends State<DotMatrixText> with SingleTickerProvider
         height: pitch * 7,
         child: AnimatedBuilder(
           animation: _c,
-          builder: (_, __) => CustomPaint(painter: _MatrixPainter(_from, _to, _c.value, pitch, widget.on, widget.off, widget.glow)),
+          builder: (_, __) => CustomPaint(painter: _MatrixPainter(_from, _to, _c.value, pitch, widget.on, widget.off, widget.shade)),
         ),
       );
     });
@@ -89,23 +90,31 @@ class _DotMatrixTextState extends State<DotMatrixText> with SingleTickerProvider
 }
 
 class _MatrixPainter extends CustomPainter {
-  _MatrixPainter(this.from, this.to, this.t, this.pitch, this.on, this.off, this.glow);
+  _MatrixPainter(this.from, this.to, this.t, this.pitch, this.on, this.off, this.shade);
   final List<List<bool>> from;
   final List<List<bool>> to;
   final double t;
   final double pitch;
   final Color on;
   final Color off;
-  final Color? glow;
+  final bool shade;
 
   @override
   void paint(Canvas canvas, Size size) {
     final r = pitch * .36;
     final cols = to.first.length;
     final offPaint = Paint()..color = off;
-    final glowPaint = glow == null ? null : (Paint()
-      ..color = glow!.withValues(alpha: .18)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, pitch * .5));
+    if (shade) {
+      final lit = Path();
+      for (var y = 0; y < 7; y++) {
+        for (var x = 0; x < cols; x++) {
+          if (to[y][x]) lit.addOval(Rect.fromCircle(center: Offset(x * pitch + pitch / 2, y * pitch + pitch / 2), radius: r * 1.15));
+        }
+      }
+      canvas.drawPath(lit, Paint()
+        ..color = const Color(0x80000000)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, pitch * .28));
+    }
     for (var y = 0; y < 7; y++) {
       for (var x = 0; x < cols; x++) {
         final c = Offset(x * pitch + pitch / 2, y * pitch + pitch / 2);
@@ -124,7 +133,6 @@ class _MatrixPainter extends CustomPainter {
         }
         canvas.drawCircle(c, r, offPaint);
         if (v > 0) {
-          if (glowPaint != null && v > .5) canvas.drawCircle(c, r * 1.3, glowPaint);
           canvas.drawCircle(c, r * s * (.6 + .4 * v), Paint()..color = Color.lerp(off, on, v)!);
         }
       }
@@ -132,5 +140,5 @@ class _MatrixPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_MatrixPainter o) => o.t != t || o.to != to || o.from != from || o.on != on || o.off != off || o.pitch != pitch || o.glow != glow;
+  bool shouldRepaint(_MatrixPainter o) => o.t != t || o.to != to || o.from != from || o.on != on || o.off != off || o.pitch != pitch || o.shade != shade;
 }
