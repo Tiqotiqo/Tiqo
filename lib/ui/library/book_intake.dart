@@ -106,7 +106,7 @@ Future<List<Book>> takeBooks(BuildContext context, List<(String, String)> files)
   final out = <Book>[];
   final good = [for (final f in files) if (isBookFile(f.$2)) f];
   if (good.isEmpty) {
-    toast(context, _onlyBooks());
+    toast(context, _onlyBooks(), bad: true);
     return out;
   }
   String? bad;
@@ -145,7 +145,7 @@ Future<bool> giveFile(BuildContext context, Book b) async {
   if (l.isEmpty || !context.mounted) return false;
   final (path, name) = l.first;
   if (!isBookFile(name)) {
-    toast(context, _onlyBooks());
+    toast(context, _onlyBooks(), bad: true);
     return false;
   }
   try {

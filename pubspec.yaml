@@ -71,6 +71,7 @@ flutter:
     - path: assets/focus4k/
       platforms: [linux, windows, macos]
     - assets/empty/
+    - assets/books/
   shaders:
     - shaders/painting.frag
   fonts:

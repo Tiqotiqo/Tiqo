@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -29,7 +30,6 @@ import 'book_art.dart';
 import 'book_editor.dart';
 import 'book_intake.dart';
 import 'book_links.dart';
-import 'ghost_book.dart';
 import 'shelf_art.dart';
 
 export 'book_art.dart' show BookCover;
@@ -563,6 +563,40 @@ class _ShelfRows extends StatelessWidget {
       });
 }
 
+const _classics = [('treasure', 'Treasure Island', 'Robert Louis Stevenson'), ('wuthering', 'Wuthering Heights', 'Emily Brontë'), ('walden', 'Walden', 'Henry David Thoreau'), ('moby', 'Moby-Dick', 'Herman Melville')];
+
+class _Classic extends StatefulWidget {
+  const _Classic({required this.id, required this.title, required this.author});
+  final String id, title, author;
+
+  @override
+  State<_Classic> createState() => _ClassicState();
+}
+
+class _ClassicState extends State<_Classic> {
+  static final _covers = <String, Uint8List>{};
+
+  @override
+  void initState() {
+    super.initState();
+    if (_covers[widget.id] != null) return;
+    rootBundle.load('assets/books/${widget.id}.webp').then((b) {
+      _covers[widget.id] = b.buffer.asUint8List(b.offsetInBytes, b.lengthInBytes);
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final img = _covers[widget.id];
+    return AnimatedOpacity(
+      opacity: img == null ? 0 : 1,
+      duration: Mo.base,
+      child: BookCover(book: Book(id: 'classic-${widget.id}', title: widget.title, author: widget.author), image: img),
+    );
+  }
+}
+
 class _EmptyShelf extends StatelessWidget {
   const _EmptyShelf();
 
@@ -581,7 +615,7 @@ class _EmptyShelf extends StatelessWidget {
                   child: Stack(clipBehavior: Clip.none, children: [
                     Positioned(left: -ShelfPlank.stand, right: -ShelfPlank.stand, top: h - ShelfPlank.stand, child: const ShelfPlank(seed: 3)),
                     Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      for (var i = 0; i < n; i++)
+                      for (final (i, (id, title, author)) in _classics.take(n).indexed)
                         Entrance(
                           delay: Duration(milliseconds: 60 * i),
                           child: SizedBox(
@@ -590,8 +624,8 @@ class _EmptyShelf extends StatelessWidget {
                             child: Padding(
                               padding: const EdgeInsets.symmetric(horizontal: Sp.sm),
                               child: Pressable(
-                                onTap: () => BookFiles.ready ? pickBooks(context) : editBook(context, null),
-                                child: Semantics(button: true, label: tr('Add a book', 'Añadir un libro'), excludeSemantics: true, child: CustomPaint(size: Size.infinite, painter: GhostBook(i, plus: i == 0, light: C.light))),
+                                onTap: () => editBook(context, null, title: title, author: author),
+                                child: Semantics(button: true, label: tr('Add $title', 'Añadir $title'), excludeSemantics: true, child: _Classic(id: id, title: title, author: author)),
                               ),
                             ),
                           ),
@@ -952,7 +986,7 @@ class _Hero extends StatelessWidget {
         if (!can) Btn(tr('Finished it', 'Lo he terminado'), icon: Ic.check, onTap: () => _move(context, b, BookStatus.finished)),
         if (plan == null && can && !big)
           IconBtn(Ic.calendarPlus, size: 44, tip: tr('Plan time', 'Reservar un rato'), onTap: () => planReading(context, b))
-        else if (plan == null) Btn(tr('Plan time', 'Reservar un rato'), icon: Ic.calendarPlus, ghost: true, onTap: () => planReading(context, b)),
+        else if (plan == null) Btn(tr('Plan time', 'Reservar un rato'), icon: Ic.calendarPlus, onTap: () => planReading(context, b)),
       ]),
     ]);
     if (!big) {
@@ -1017,6 +1051,21 @@ class _ReadingRow extends StatelessWidget {
   }
 }
 
+class _Pressed extends StatelessWidget {
+  const _Pressed(this.on, {required this.child});
+  final bool on;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(end: on ? 1 : 0),
+        duration: on ? Mo.fast : Mo.panel,
+        curve: Mo.enter,
+        child: child,
+        builder: (_, v, child) => ColorFiltered(colorFilter: ColorFilter.mode((C.light ? Colors.black : Colors.white).withValues(alpha: .16 * v), BlendMode.srcATop), child: child),
+      );
+}
+
 class _BookTile extends StatefulWidget {
   const _BookTile({super.key, required this.book, required this.height});
   final Book book;
@@ -1027,6 +1076,12 @@ class _BookTile extends StatefulWidget {
 }
 
 class _BookTileState extends State<_BookTile> {
+  bool _down = false;
+
+  void _press(bool on) {
+    if (mounted && on != _down) setState(() => _down = on);
+  }
+
   @override
   Widget build(BuildContext context) {
     final b = widget.book;
@@ -1037,6 +1092,8 @@ class _BookTileState extends State<_BookTile> {
       r: R.md,
       scale: .98,
       hoverColor: Colors.transparent,
+      flat: true,
+      onDown: _press,
       builder: (h) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         SizedBox(
           height: widget.height,
@@ -1047,7 +1104,7 @@ class _BookTileState extends State<_BookTile> {
                 offset: Offset(0, h ? -.025 : 0),
                 duration: Mo.slow,
                 curve: Mo.settle,
-                child: AnimatedOpacity(opacity: b.lent.isEmpty ? 1 : .4, duration: Mo.base, child: BookCover(book: b, align: Alignment.bottomLeft)),
+                child: AnimatedOpacity(opacity: b.lent.isEmpty ? 1 : .4, duration: Mo.base, child: _Pressed(_down, child: BookCover(book: b, align: Alignment.bottomLeft))),
               ),
               if (!touchUI(context))
                 Positioned(
