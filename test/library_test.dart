@@ -398,7 +398,8 @@ void main() {
       testWidgets('empty shelf fits ${size.width.toInt()} wide', (t) async {
         await open(t, text: 1.4, size: size);
         expect(t.takeException(), isNull);
-        expect(find.byType(BookCover), findsNothing, reason: 'la balda vacía no trae libros de nadie');
+        expect(find.byType(BookCover), findsNWidgets(size.width < 600 ? 3 : 4), reason: 'los clásicos se ven en la balda');
+        expect(Vault.instance.books, isEmpty, reason: 'la balda vacía no trae libros de nadie');
         expect(find.text(Lang.es ? 'Tus archivos no salen de tu dispositivo.' : 'Your files never leave your device.'), findsOneWidget);
         await t.pump(const Duration(seconds: 1));
       });
