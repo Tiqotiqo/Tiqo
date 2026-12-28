@@ -1,4 +1,4 @@
-import 'dart:math' as math;
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -174,6 +174,7 @@ class _StartCardState extends State<StartCard> {
       ]);
 
   Widget _face(StartPick p, List<StartPick> all, bool phone, bool live, FocusController f) {
+    final air = _writing ? 0.0 : (phone ? 10.0 : 4.0);
     final t = p.task, done = t != null && TaskFx.instance.closing(t.id);
     final small = TextStyle(fontSize: Fs.sm, height: 1.4, fontWeight: FontWeight.w500, color: C.muted);
     final step = _tiny ? tr('Just open it and look at it for two minutes. Then you decide.', 'Solo ábrelo y míralo dos minutos. Luego decides.') : p.step;
@@ -210,7 +211,7 @@ class _StartCardState extends State<StartCard> {
       ),
       const SizedBox(height: Sp.xs),
       Text(p.why, style: small),
-      const SizedBox(height: Sp.lg),
+      SizedBox(height: Sp.lg - air),
       if (_writing && t != null)
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 460),
@@ -219,7 +220,7 @@ class _StartCardState extends State<StartCard> {
       else
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (p.sub != null && !_tiny)
-            Semantics(
+            Padding(padding: EdgeInsets.only(top: air), child: Semantics(
               button: true,
               label: tr('Complete the step', 'Completar el paso'),
               child: Hover(
@@ -230,45 +231,78 @@ class _StartCardState extends State<StartCard> {
                 r: R.pill,
                 builder: (h) => SizedBox.square(dimension: 20, child: h ? Icon(Ic.circleCheck, size: 18, color: C.text) : Center(child: Container(width: 15, height: 15, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: C.muted, width: 1.5))))),
               ),
-            )
+            ))
           else
-            SizedBox.square(dimension: 20, child: Icon(Ic.chevronRight, size: 16, color: C.faint)),
+            Padding(padding: EdgeInsets.only(top: air), child: SizedBox.square(dimension: 20, child: Icon(Ic.chevronRight, size: 16, color: C.faint))),
           const SizedBox(width: Sp.sm),
-          Flexible(child: Text(step, style: TextStyle(fontSize: Fs.md, height: 20 / Fs.md, fontWeight: FontWeight.w500, color: C.text))),
+          Flexible(child: Padding(padding: EdgeInsets.symmetric(vertical: air), child: Text(step, style: TextStyle(fontSize: Fs.md, height: 20 / Fs.md, fontWeight: FontWeight.w500, color: C.text)))),
           if (t != null && !_tiny && !live) ...[
             const SizedBox(width: Sp.xs),
-            Transform.translate(
-              offset: Offset(0, phone ? -10 : -4),
-              child: IconBtn(Ic.pencil, size: phone ? 40 : 28, iconSize: 14, color: C.faint, tip: tr('Write another first step', 'Escribir otro primer paso'), onTap: () {
+            IconBtn(Ic.pencil, size: phone ? 40 : 28, iconSize: 14, color: C.faint, tip: tr('Write another first step', 'Escribir otro primer paso'), onTap: () {
                 _step.clear();
                 setState(() => _writing = true);
               }),
-            ),
           ],
         ]),
-      const SizedBox(height: Sp.lg),
+      SizedBox(height: Sp.lg - air),
       buttons,
     ]);
   }
 }
 
-class HoldHeight extends SingleChildRenderObjectWidget {
-  const HoldHeight({super.key, super.child});
+class HoldHeight extends StatelessWidget {
+  const HoldHeight({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnimatedSize(
+        duration: reduceMotion ? Duration.zero : Mo.panel,
+        curve: Mo.move,
+        alignment: Alignment.topLeft,
+        child: _Hold(child: child),
+      );
+}
+
+class _Hold extends SingleChildRenderObjectWidget {
+  const _Hold({required Widget super.child});
 
   @override
   RenderObject createRenderObject(BuildContext context) => _RenderHold();
 }
 
 class _RenderHold extends RenderProxyBox {
+  static const _wait = Duration(seconds: 4);
   double _tall = 0, _wide = -1;
+  Timer? _timer;
+
+  void _let() {
+    _timer = null;
+    _tall = 0;
+    if (attached) markNeedsLayout();
+  }
 
   @override
   void performLayout() {
     child!.layout(constraints.copyWith(minHeight: 0), parentUsesSize: true);
+    final h = child!.size.height;
     if (constraints.maxWidth != _wide) _tall = 0;
     _wide = constraints.maxWidth;
-    _tall = math.max(_tall, child!.size.height);
+    if (h < _tall) {
+      _timer?.cancel();
+      _timer = Timer(_wait, _let);
+    } else {
+      _timer?.cancel();
+      _timer = null;
+      _tall = h;
+    }
     size = constraints.constrain(Size(child!.size.width, _tall));
+  }
+
+  @override
+  void detach() {
+    _timer?.cancel();
+    _timer = null;
+    super.detach();
   }
 }
 
