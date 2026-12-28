@@ -12,6 +12,7 @@ import '../../data/models.dart';
 import '../common.dart';
 import '../tasks/priority_mark.dart';
 import '../tasks/task_detail.dart';
+import '../tasks/task_fx.dart' show TaskSpot;
 import '../../app/lang.dart';
 import '../calendar/blocks.dart' show Paint2;
 import '../motion/motion.dart' show StrikeText;
@@ -304,7 +305,7 @@ class _BarState extends State<_Bar> {
         child: Tooltip(
           message: '${t.title}\n${t.begin == null ? '' : DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(t.begin!)} - ${t.due == null ? '' : DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(t.due!)}',
           waitDuration: const Duration(milliseconds: 600),
-          child: Container(
+          child: TaskSpot(id: t.id, child: Container(
             decoration: BoxDecoration(
               color: t.isOpen ? paint.fill : (C.light ? C.s3 : C.s4),
               borderRadius: BorderRadius.circular(R.sm),
@@ -364,7 +365,7 @@ class _BarState extends State<_Bar> {
                 ),
               ),
             ]),
-          ),
+          )),
         ),
         )),
       ]),

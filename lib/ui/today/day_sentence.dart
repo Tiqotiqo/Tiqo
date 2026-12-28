@@ -84,7 +84,11 @@ class DaySentence extends StatelessWidget {
     final past = day.isBefore(today);
     final n = open.length;
     final spans = <InlineSpan>[];
-    void grey(String t) => spans.add(TextSpan(text: t, style: _grey));
+    void grey(String t) {
+      final last = spans.lastOrNull;
+      final gap = last is TextSpan && (last.text ?? '').endsWith(' ');
+      spans.add(TextSpan(text: gap ? t.trimLeft() : t, style: _grey));
+    }
     var order = 0;
     void chip(IconData icon, String t, {Color? tint, VoidCallback? onTap}) => spans.add(WidgetSpan(
           alignment: PlaceholderAlignment.middle,
@@ -120,11 +124,11 @@ class DaySentence extends StatelessWidget {
       final timed = open.where((t) => t.hasTime && t.due != null).toList()..sort((a, b) => a.due!.compareTo(b.due!));
       final next = isToday ? timed.where((t) => t.due!.isAfter(now)).firstOrNull : timed.firstOrNull;
       if (next != null) {
-        grey(tr('Next up at ', 'Lo siguiente, a las '));
+        grey(tr('Next up at ', 'Lo siguiente, a ${next.due!.hour == 1 ? 'la' : 'las'} '));
         chip(Ic.clock, _hm(next.due!));
         grey('. ');
         final end = timed.map((t) => t.due!.add(Duration(minutes: t.duration ?? 60))).reduce((a, b) => a.isAfter(b) ? a : b);
-        if (dateOnly(end) == day && end.hour < 22) grey(tr('Free from ${_hm(end)}.', 'Libre a partir de las ${_hm(end)}.'));
+        if (dateOnly(end) == day && end.hour < 22) grey(tr('Free from ${_hm(end)}.', 'Libre a partir de ${end.hour == 1 ? 'la' : 'las'} ${_hm(end)}.'));
       } else if (done > 0 && !past) {
         grey(tr('$done already done.', 'Ya llevas $done.'));
       }

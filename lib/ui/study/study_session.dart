@@ -483,7 +483,7 @@ Future<void> openStudyItem(BuildContext context, StudyItem i) async {
       final b = await _Bytes.of(i);
       if (!context.mounted) return;
       if (b == null) {
-        toast(context, tr('The file is no longer saved', 'El archivo ya no está guardado'));
+        toast(context, tr('The file is no longer saved', 'El archivo ya no está guardado'), bad: true);
         return;
       }
       openBytes(context, i.title, b);
@@ -496,7 +496,7 @@ Future<void> openStudyItem(BuildContext context, StudyItem i) async {
       if (!await openExternal(i.ref) && context.mounted) toast(context, tr('Couldn\'t open the link', 'No se pudo abrir el enlace'), bad: true);
     case 'note':
       if (!Vault.instance.notes.containsKey(i.ref)) {
-        toast(context, tr('The note no longer exists', 'La nota ya no existe'));
+        toast(context, tr('The note no longer exists', 'La nota ya no existe'), bad: true);
         return;
       }
       Nav.instance.go(Dest.notes);

@@ -69,7 +69,7 @@ class MUpcoming extends StatelessWidget {
         onAct: () => showMQuickAdd(context, const Sel.smart(SmartList.tomorrow)),
         builder: (physics) => ListView(
         physics: physics,
-        padding: EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, pad.bottom + Sp.xl),
+        padding: EdgeInsets.fromLTRB(M.side, M.top, M.side, pad.bottom + Sp.xl),
         children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, 
             children: [

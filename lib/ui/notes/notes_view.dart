@@ -568,7 +568,7 @@ class _MNotesState extends State<_MNotes> {
     return ColoredBox(
       color: M.bg,
       child: EdgeFade(child: ListView(
-        padding: EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, pad.bottom + Sp.xl),
+        padding: EdgeInsets.fromLTRB(M.side, M.top, M.side, pad.bottom + Sp.xl),
         children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             MenuDots(onTap: widget.onMenu),
@@ -894,7 +894,7 @@ class _TopBar extends StatelessWidget {
     final narrow = c.maxWidth < 760;
     if (c.maxWidth < 600 && note != null && nn.mode != 'graph') {
       return Padding(
-        padding: const EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, Sp.sm),
+        padding: const EdgeInsets.fromLTRB(M.side, M.top, M.side, Sp.sm),
         child: Row(children: [
           MRound(Ic.chevronLeft, tip: tr('Back', 'Atrás'), onTap: nn.close),
           const Spacer(),
@@ -915,7 +915,7 @@ class _TopBar extends StatelessWidget {
     }
     if (c.maxWidth < 600 && nn.mode == 'graph' && MediaQuery.sizeOf(context).width < 600) {
       return Padding(
-        padding: const EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, Sp.md),
+        padding: const EdgeInsets.fromLTRB(M.side, M.top, M.side, Sp.md),
         child: Row(children: [
           MRound(Ic.chevronLeft, tip: tr('Back', 'Atrás'), onTap: nn.close),
           const SizedBox(width: Sp.md),
@@ -1413,7 +1413,7 @@ class _NoteBodyState extends State<_NoteBody> {
   void _speakSel() {
     final sel = _body.selection;
     if (_inkPortal.isShowing) _inkPortal.hide();
-    if (!ReadAloud.instance.start(widget.note.id, _body.text, from: sel.start, to: sel.end)) toast(context, tr('Nothing to read there', 'Ahí no hay nada que leer'));
+    if (!ReadAloud.instance.start(widget.note.id, _body.text, from: sel.start, to: sel.end)) toast(context, tr('Nothing to read there', 'Ahí no hay nada que leer'), bad: true);
   }
 
   int _readAt = -1;
@@ -1678,7 +1678,7 @@ class _NoteBodyState extends State<_NoteBody> {
         final (text, at) = besideAbove(_body.text.replaceRange(from, to, ''), from);
         if (at < 0) {
           _setBody(_body.text.replaceRange(from, to, ''), from);
-          toast(context, tr('There is no block above to put it beside', 'No hay un bloque encima al que ponerlo al lado'));
+          toast(context, tr('There is no block above to put it beside', 'No hay un bloque encima al que ponerlo al lado'), bad: true);
         } else {
           _setBody(text, at);
         }

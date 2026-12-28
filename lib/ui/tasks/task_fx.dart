@@ -1,12 +1,13 @@
 import 'dart:async';
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/lang.dart';
 import '../../app/nav.dart';
-import '../../app/theme.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart';
 import '../common.dart';
@@ -165,54 +166,74 @@ class _TaskSpotState extends State<TaskSpot> {
   Widget build(BuildContext context) => RepaintBoundary(key: _k, child: widget.child);
 }
 
+class _Snap {
+  _Snap(this.rect, this.at, this.image);
+
+  final Rect rect;
+  final Offset at;
+  final ui.Image image;
+}
+
 class TaskMorph {
-  TaskMorph._(this._area, this._from, this._old);
+  TaskMorph._(this._area, this._from, this._old, this._tone);
   final Rect _area;
-  final Map<String, Rect> _from;
+  final Map<String, _Snap> _from;
   final Set<GlobalKey> _old;
+  final Color _tone;
 
-  static const time = Duration(milliseconds: 440);
+  static const time = Duration(milliseconds: 460);
 
-  static TaskMorph? capture(RenderObject? area) {
+  static const Curve arrive = _Arrive();
+
+  static Color _toneOf(String view) => view == 'kanban' ? C.s4 : C.s4.withValues(alpha: 0);
+
+  static TaskMorph? capture(RenderObject? area, {required String view}) {
     if (reduceMotion || area is! RenderBox || !area.attached || !area.hasSize) return null;
     final box = area.localToGlobal(Offset.zero) & area.size;
-    final from = <String, Rect>{};
+    final from = <String, _Snap>{};
     final old = <GlobalKey>{};
     dustKeys.forEach((id, keys) {
       old.addAll(keys);
-      final r = _seen(keys, box);
+      if (from.length >= 24) return;
+      final r = _snap(keys, box);
       if (r != null) from[id] = r;
     });
-    return from.isEmpty ? null : TaskMorph._(box, from, old);
+    return from.isEmpty ? null : TaskMorph._(box, from, old, _toneOf(view));
   }
 
-  static Rect? _seen(Iterable<GlobalKey> keys, Rect area) {
+  static _Snap? _snap(Iterable<GlobalKey> keys, Rect area) {
     for (final k in keys) {
-      final b = k.currentContext?.findRenderObject();
-      if (b is! RenderBox || !b.attached || !b.hasSize) continue;
-      final r = b.localToGlobal(Offset.zero) & b.size;
-      final cut = r.intersect(area);
-      if (cut.width > 12 && cut.height > 12) return r;
+      final ctx = k.currentContext, b = ctx?.findRenderObject();
+      if (ctx == null || b is! RenderRepaintBoundary || !b.attached || !b.hasSize || b.size.width > 2600) continue;
+      final r = b.localToGlobal(Offset.zero) & b.size, cut = r.intersect(area);
+      if (cut.width < 8 || cut.height < 8) continue;
+      try {
+        return _Snap(cut, r.topLeft - cut.topLeft, b.toImageSync(pixelRatio: View.of(ctx).devicePixelRatio));
+      } catch (_) {}
     }
     return null;
   }
 
-  void play(BuildContext context) {
+  void _drop() {
+    for (final s in _from.values) {
+      s.image.dispose();
+    }
+  }
+
+  void play(BuildContext context, {required String view, int tries = 3}) {
+    final tone = _toneOf(view);
     WidgetsBinding.instance.addPostFrameCallback((_) => WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!context.mounted) return;
-          final overlay = Overlay.maybeOf(context, rootOverlay: true);
+          final overlay = context.mounted ? Overlay.maybeOf(context, rootOverlay: true) : null;
           final obox = overlay?.context.findRenderObject();
-          if (overlay == null || obox is! RenderBox) return;
+          if (overlay == null || obox is! RenderBox) return _drop();
           final shift = obox.globalToLocal(Offset.zero);
-          final trips = <(Task, Rect, Rect)>[];
+          final trips = <(_Snap, _Snap)>[];
           for (final MapEntry(key: id, value: a) in _from.entries) {
-            final t = AppState.instance.tasks[id];
-            final b = _seen((dustKeys[id] ?? const <GlobalKey>{}).where((k) => !_old.contains(k)), _area);
-            if (t == null || b == null) continue;
-            trips.add((t, a.shift(shift), b.shift(shift)));
-            if (trips.length == 24) break;
+            final b = _snap((dustKeys[id] ?? const <GlobalKey>{}).where((k) => !_old.contains(k)), _area);
+            if (b != null) trips.add((a, b));
           }
-          if (trips.isEmpty) return;
+          if (trips.isEmpty) return tries > 0 && context.mounted ? play(context, view: view, tries: tries - 1) : _drop();
+          final dpr = View.of(context).devicePixelRatio;
           late OverlayEntry e;
           e = OverlayEntry(
             builder: (_) => IgnorePointer(
@@ -220,49 +241,72 @@ class TaskMorph {
                 tween: Tween(begin: 0, end: 1),
                 duration: time,
                 onEnd: () => e.remove(),
-                builder: (_, v, _) => ClipRect(
-                  clipper: _AreaClip(_area.shift(shift)),
-                  child: Stack(children: [
-                    for (final (i, (t, a, b)) in trips.indexed) _trip(t, a, b, v, i),
-                  ]),
-                ),
+                builder: (_, v, _) => CustomPaint(size: Size.infinite, painter: _MorphPainter(trips, _area, shift, _tone, tone, v, dpr)),
               ),
             ),
           );
+          e.addListener(() {
+            if (e.mounted) return;
+            _drop();
+            for (final (_, b) in trips) {
+              b.image.dispose();
+            }
+          });
           overlay.insert(e);
         }));
   }
-
-  static const _go = SpringCurve(stiffness: 240, damping: 28);
-
-  Widget _trip(Task t, Rect a, Rect b, double v, int i) {
-    final late = min(i, 10) * .018;
-    final k = ((v - late) / (.82 - late)).clamp(0.0, 1.0);
-    final r = Rect.lerp(a, b, _go.transform(k))!;
-    final fade = min((v / .12).clamp(0.0, 1.0), 1 - ((v - .78) / .22).clamp(0.0, 1.0));
-    return Positioned.fromRect(
-      rect: r,
-      child: Opacity(
-        opacity: fade,
-        child: Container(
-          decoration: BoxDecoration(color: C.s6, borderRadius: BorderRadius.circular(R.md)),
-          padding: const EdgeInsets.symmetric(horizontal: Sp.md),
-          alignment: Alignment.centerLeft,
-          clipBehavior: Clip.hardEdge,
-          child: Text(t.title, maxLines: 1, softWrap: false, overflow: TextOverflow.clip, style: TextStyle(fontFamily: appFont, decoration: TextDecoration.none, fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.text)),
-        ),
-      ),
-    );
-  }
 }
 
-class _AreaClip extends CustomClipper<Rect> {
-  _AreaClip(this.r);
-  final Rect r;
+class _Arrive extends Curve {
+  const _Arrive();
+
   @override
-  Rect getClip(Size size) => r;
+  double transformInternal(double t) => .004 + .996 * const Interval(.66, .9, curve: Mo.enter).transform(t);
+}
+
+class _MorphPainter extends CustomPainter {
+  _MorphPainter(this.trips, this.area, this.shift, this.from, this.to, this.v, this.dpr);
+  final List<(_Snap, _Snap)> trips;
+  final Rect area;
+  final Offset shift;
+  final Color from, to;
+  final double v, dpr;
+
+  static const _go = SpringCurve(stiffness: 240, damping: 30);
+
   @override
-  bool shouldReclip(_AreaClip o) => o.r != r;
+  void paint(Canvas canvas, Size size) {
+    canvas
+      ..save()
+      ..translate(shift.dx, shift.dy)
+      ..clipRect(area);
+    final gone = 1 - ((v - .9) / .1).clamp(0.0, 1.0);
+    for (final (i, (a, b)) in trips.indexed) {
+      final late = min(i, 10) * .016, k = ((v - late) / (.8 - late)).clamp(0.0, 1.0);
+      final r = Rect.lerp(a.rect, b.rect, _go.transform(k))!, turn = Mo.move.transform(((k - .08) / .5).clamp(0.0, 1.0));
+      final card = Color.lerp(from, to, turn)!;
+      final shape = RRect.fromRectAndRadius(r, const Radius.circular(R.md));
+      canvas
+        ..save()
+        ..clipRRect(shape);
+      if (card.a > 0) canvas.drawRRect(shape, Paint()..color = card.withValues(alpha: card.a * gone));
+      void draw(_Snap s, double o) {
+        if (o <= 0) return;
+        final w = s.image.width / dpr, h = s.image.height / dpr;
+        canvas.drawImageRect(s.image, Offset.zero & Size(s.image.width * 1.0, s.image.height * 1.0), (r.topLeft + s.at) & Size(w, h), Paint()
+          ..color = Color.fromRGBO(0, 0, 0, o)
+          ..filterQuality = FilterQuality.low);
+      }
+
+      draw(a, (1 - turn) * gone);
+      draw(b, turn * gone);
+      canvas.restore();
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_MorphPainter o) => o.v != v;
 }
 
 final taskCursor = ValueNotifier<String?>(null);

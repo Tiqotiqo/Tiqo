@@ -44,7 +44,7 @@ Future<Map<String, Object?>?> chooseFile(BuildContext context) async {
     final b = f.bytes;
     if (b == null) return null;
     if (b.length > _maxKept) {
-      if (context.mounted) toast(context, tr('${f.name} is larger than 25 MB', '${f.name} pesa más de 25 MB'));
+      if (context.mounted) toast(context, tr('${f.name} is larger than 25 MB', '${f.name} pesa más de 25 MB'), bad: true);
       return null;
     }
     final k = 'dbfile:${dbId()}';
@@ -71,7 +71,7 @@ Future<void> openDbFile(BuildContext context, Object? v) async {
   final b = keptBytes(v);
   if (!context.mounted) return;
   if (b != null) return openBytes(context, name, b);
-  toast(context, tr('$name isn\'t where it was', '$name ya no está donde estaba'));
+  toast(context, tr('$name isn\'t where it was', '$name ya no está donde estaba'), bad: true);
 }
 
 Future<void> fileMenu(BuildContext context, {required Object? value, required String title, required Offset at, required ValueChanged<Object?> set}) async {

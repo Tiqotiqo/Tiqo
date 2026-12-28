@@ -95,7 +95,7 @@ Future<bool> pasteCover(BuildContext context, Database db, DbRow r, DbProp p, {b
   final v = f?.bytes == null ? null : await keepImage(f!.name, f.bytes!);
   if (!context.mounted) return false;
   if (v == null) {
-    if (!quiet) toast(context, tr('There is no copied image', 'No hay ninguna imagen copiada'));
+    if (!quiet) toast(context, tr('There is no copied image', 'No hay ninguna imagen copiada'), bad: true);
     return false;
   }
   setCover(context, db, r, p, v);

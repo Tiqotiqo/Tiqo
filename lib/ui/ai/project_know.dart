@@ -169,7 +169,7 @@ void dropKnowledge(BuildContext context, Project p, KnowFile f) {
 
 Future<void> openKnowledge(BuildContext context, KnowFile f) async {
   final v = Vault.instance;
-  if (knowLost(v, f)) return toast(context, f.isNote ? tr('That note no longer exists', 'Esa nota ya no existe') : tr('The file is no longer saved', 'El archivo ya no está guardado'));
+  if (knowLost(v, f)) return toast(context, f.isNote ? tr('That note no longer exists', 'Esa nota ya no existe') : tr('The file is no longer saved', 'El archivo ya no está guardado'), bad: true);
   if (f.isNote) {
     Nav.instance.go(Dest.notes);
     NoteNav.instance.openNote(f.noteId);

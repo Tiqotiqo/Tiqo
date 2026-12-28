@@ -118,7 +118,7 @@ Future<Database?> _fromCsv(BuildContext context) async {
       return d;
     }
   } catch (_) {}
-  if (context.mounted) toast(context, tr('That file has no rows to import', 'Ese archivo no tiene filas que importar'));
+  if (context.mounted) toast(context, tr('That file has no rows to import', 'Ese archivo no tiene filas que importar'), bad: true);
   return null;
 }
 

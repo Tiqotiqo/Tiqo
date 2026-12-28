@@ -106,6 +106,7 @@ class MatrixView extends StatelessWidget {
       ),
     );
 
+    final phone = MediaQuery.sizeOf(context).width < 600;
     return TaskKeys(columns: () => byQuad, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       PageHead(
         title: tr('Matrix', 'Matriz'),
@@ -118,7 +119,7 @@ class MatrixView extends StatelessWidget {
             MRound(Ic.slidersHorizontal, tip: tr('Set up', 'Configurar'), onTap: () => _configure(context)),
         ],
       ),
-      Padding(
+      if (!phone) Padding(
         padding: EdgeInsets.fromLTRB(pageSide(context), 0, pageSide(context), Sp.lg),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           MatrixStart(tasks: MatrixView.queue(byQuad), blank: total == 0),
@@ -136,11 +137,13 @@ class MatrixView extends StatelessWidget {
                 child: ListView(
                   padding: EdgeInsets.fromLTRB(pageSide(context), 0, pageSide(context), MediaQuery.paddingOf(context).bottom + 24),
                   children: [
+                    if (phone) Padding(padding: const EdgeInsets.only(bottom: Sp.xl), child: MatrixStart(tasks: MatrixView.queue(byQuad), blank: total == 0)),
                     for (final (i, q) in _quads.indexed)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12),
                         child: _QuadCard(q: q, items: byQuad[i], blank: total == 0),
                       ),
+                    if (phone) Padding(padding: const EdgeInsets.only(top: Sp.sm), child: rule),
                   ],
                 ),
               ),
@@ -233,7 +236,7 @@ class _MatrixStartState extends State<MatrixStart> {
     final left = widget.tasks.where((t) => !_passed.contains(t.id)).toList();
     final t = on ? now : (left.firstOrNull ?? widget.tasks.firstOrNull);
     TextSpan grey(String x) => TextSpan(text: x, style: SentenceText.grey);
-    const style = TextStyle(fontSize: Fs.x2, fontWeight: FontWeight.w600, height: 1.4, letterSpacing: -.6);
+    final style = TextStyle(fontSize: MediaQuery.sizeOf(context).width < 600 ? Fs.xl : Fs.x2, fontWeight: FontWeight.w600, height: 1.4, letterSpacing: -.5);
     if (t == null) {
       return Text.rich(grey(widget.blank ? tr('Write down what is on your mind and I\'ll tell you where to start.', 'Apunta lo que tengas en la cabeza y te digo por dónde empezar.') : tr('Nothing to decide. Enjoy it.', 'Nada que decidir. Disfrútalo.')), style: style);
     }
@@ -251,7 +254,7 @@ class _MatrixStartState extends State<MatrixStart> {
       if (destOn(Dest.focus))
         on
             ? Btn(tr('Open Focus', 'Ver Focus'), icon: Ic.timer, onTap: () => Nav.instance.go(Dest.focus))
-            : Btn(tr('Start', 'Empezar'), icon: Ic.play, primary: true, onTap: () {
+            : Btn(tr('Start', 'Empezar'), icon: IcF.play, primary: true, onTap: () {
                 haptic(true);
                 f.setTask(t.id);
                 f.start();

@@ -13,6 +13,7 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart' show compute, listEquals, visibleForTesting;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:intl/intl.dart' hide TextDirection;
@@ -20,6 +21,7 @@ import 'package:solar_icons/solar_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/back_layer.dart';
+import '../../app/float_room.dart';
 import '../../app/icons.dart';
 import '../../app/nav.dart';
 import '../../app/nav_place.dart';
@@ -270,6 +272,34 @@ final LinearGradient _coverFade = () {
   }
   return LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: colors, stops: stops);
 }();
+
+class _Overhang extends SingleChildRenderObjectWidget {
+  const _Overhang({required this.by, required super.child});
+  final double by;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderOverhang(by);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderOverhang r) => r.by = by;
+}
+
+class _RenderOverhang extends RenderShiftedBox {
+  _RenderOverhang(this._by) : super(null);
+  double _by;
+  set by(double v) {
+    if (v == _by) return;
+    _by = v;
+    markNeedsLayout();
+  }
+
+  @override
+  void performLayout() {
+    child!.layout(constraints.copyWith(minHeight: 0), parentUsesSize: true);
+    size = constraints.constrain(Size(child!.size.width, max(0, child!.size.height - _by)));
+    (child!.parentData! as BoxParentData).offset = Offset(0, -_by);
+  }
+}
 
 class SubjectCover extends StatelessWidget {
   const SubjectCover({super.key, required this.s, this.height = 90, this.radius = 12, this.shade = false, this.squareBottom = false});
@@ -1618,7 +1648,7 @@ class _SubjectPageState extends State<_SubjectPage> {
 
   Future<Topic?> _pickTopic(Offset at, {bool pendingFirst = true}) async {
     if (s.topics.isEmpty) {
-      toast(context, tr('Add a topic first', 'Añade primero algún tema'));
+      toast(context, tr('Add a topic first', 'Añade primero algún tema'), bad: true);
       return null;
     }
     final list = [...s.topics]..sort((a, b) => pendingFirst ? a.status.compareTo(b.status) : 0);
@@ -1656,19 +1686,20 @@ class _SubjectPageState extends State<_SubjectPage> {
       children: [
         FabClaim(onTap: _fab),
         Padding(
-          padding: EdgeInsets.fromLTRB(_px, small ? Sp.md : Sp.lg, _px, 0),
+          padding: small ? EdgeInsets.zero : EdgeInsets.fromLTRB(_px, Sp.lg, _px, 0),
           child: Stack(
+            clipBehavior: Clip.none,
             children: [
-              ShaderMask(
+              _Overhang(by: small ? TopRoom.of(context) : 0, child: ShaderMask(
                 shaderCallback: (r) => _coverFade.createShader(r),
                 blendMode: BlendMode.dstIn,
                 child: TweenAnimationBuilder<double>(
                   tween: Tween(end: _coverH(s) + 64),
                   duration: _dragH != null || reduceMotion ? Duration.zero : Mo.panel,
                   curve: Mo.settle,
-                  builder: (_, h, _) => SubjectCover(key: const ValueKey('cover'), s: s, height: h, radius: small ? M.radius : R.xl, squareBottom: true),
+                  builder: (_, h, _) => SubjectCover(key: const ValueKey('cover'), s: s, height: h + (small ? TopRoom.of(context) : 0), radius: small ? 0 : R.xl, squareBottom: true),
                 ),
-              ),
+              )),
               if (_tab == 'home') Positioned(
                 left: 0,
                 right: 0,
@@ -1702,13 +1733,13 @@ class _SubjectPageState extends State<_SubjectPage> {
                 ),
               ),
               Positioned(
-                left: Sp.md,
-                top: Sp.md,
+                left: small ? M.side : Sp.md,
+                top: small ? Sp.sm : Sp.md,
                 child: _GlassPill(photo: _subjectImage(s) != null, icon: Ic.chevronLeft, label: destIcons[widget.from]?.$2 ?? tr('Studies', 'Estudios'), onTap: widget.onBack),
               ),
               Positioned(
-                right: Sp.md,
-                top: Sp.md,
+                right: small ? M.side : Sp.md,
+                top: small ? Sp.sm : Sp.md,
                 child: Builder(
                   builder: (bctx) => _GlassPill(
                     photo: _subjectImage(s) != null,
@@ -1744,8 +1775,8 @@ class _SubjectPageState extends State<_SubjectPage> {
                 ),
               ),
               Positioned(
-                left: 0,
-                right: 0,
+                left: small ? _px : 0,
+                right: small ? _px : 0,
                 bottom: 0,
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1846,7 +1877,7 @@ class _SubjectPageState extends State<_SubjectPage> {
     final last = addDays(dateOnly(e.date), -1);
     final pending = s.topics.where((t) => (e.topicIds.isEmpty || e.topicIds.contains(t.id)) && t.status < 3).toList()..sort((a, b) => a.status.compareTo(b.status));
     if (pending.isEmpty || last.isBefore(today)) {
-      toast(context, pending.isEmpty ? tr('Everything mastered for this exam', 'Todo dominado para este examen') : tr('The exam is too soon to spread out', 'El examen es demasiado pronto para repartir'));
+      toast(context, pending.isEmpty ? tr('Everything mastered for this exam', 'Todo dominado para este examen') : tr('The exam is too soon to spread out', 'El examen es demasiado pronto para repartir'), bad: true);
       return;
     }
     final days = _dayDiff(last, today) + 1;
@@ -1909,7 +1940,7 @@ class _SubjectPageState extends State<_SubjectPage> {
         (at) async {
           final notes = _notesText();
           if (notes.trim().isEmpty) {
-            toast(context, tr('Link or create notes in Materials first', 'Enlaza o crea notas en Materiales primero'));
+            toast(context, tr('Link or create notes in Materials first', 'Enlaza o crea notas en Materiales primero'), bad: true);
             return;
           }
           _ai(tr('Summarize these notes in a clear outline, with the most important points for the exam:$notes', 'Resume estos apuntes en un esquema claro, con lo más importante para el examen:$notes'));

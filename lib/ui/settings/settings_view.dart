@@ -395,7 +395,7 @@ class _SettingsViewState extends State<SettingsView> {
                 : sec.name;
     final subText = home ? null : (searching ? tr('${shown.length} for "${_q.text.trim()}"', '${shown.length} con «${_q.text.trim()}»') : (_sub != null ? _subHint(_sub!) : sec.sub));
     final head = Padding(
-      padding: const EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, Sp.sm),
+      padding: const EdgeInsets.fromLTRB(M.side, M.top, M.side, Sp.sm),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (home) MenuDots(onTap: widget.onMenu) else MRound(Ic.chevronLeft, tip: tr('Back', 'Atrás'), onTap: _back),
         const SizedBox(width: Sp.md),

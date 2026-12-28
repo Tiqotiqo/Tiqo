@@ -95,7 +95,7 @@ void openNoteFile(BuildContext context, String target) {
   final name = target.split('#').first.trim();
   final f = findVaultFile(name);
   if (f == null) {
-    toast(context, tr('Can\'t find "$name" in your files', 'No encuentro «$name» en tus archivos'));
+    toast(context, tr('Can\'t find "$name" in your files', 'No encuentro «$name» en tus archivos'), bad: true);
     return;
   }
   openBytes(context, f.$1, f.$2, page: _pageOf(target));
@@ -107,7 +107,7 @@ bool openBlobLink(BuildContext context, String href) {
   final key = u == null ? '' : Uri.decodeComponent(u.path.substring(1));
   final b = key.isEmpty ? null : Vault.instance.blob(key);
   if (b == null) {
-    toast(context, tr('That file is no longer saved', 'Ese archivo ya no está guardado'));
+    toast(context, tr('That file is no longer saved', 'Ese archivo ya no está guardado'), bad: true);
     return true;
   }
   openBytes(context, u!.queryParameters['n'] ?? 'archivo', base64Decode(b), page: int.tryParse(u.queryParameters['p'] ?? ''));
@@ -259,7 +259,7 @@ Future<String?> insertImage(BuildContext context) async {
     final b = f?.bytes;
     if (f == null || b == null) return null;
     if (b.length > 8 * 1024 * 1024) {
-      if (context.mounted) toast(context, tr('The image is larger than 8 MB', 'La imagen pesa más de 8 MB'));
+      if (context.mounted) toast(context, tr('The image is larger than 8 MB', 'La imagen pesa más de 8 MB'), bad: true);
       return null;
     }
     final key = _addNoteFile(f.name, b, prefix: 'img');
@@ -287,7 +287,7 @@ Future<String?> insertFileLink(BuildContext context) async {
     final f = r?.files.single;
     if (f == null || f.bytes == null) return null;
     if (f.bytes!.length > 25 * 1024 * 1024) {
-      if (context.mounted) toast(context, tr('It\'s larger than 25 MB', 'Pesa más de 25 MB'));
+      if (context.mounted) toast(context, tr('It\'s larger than 25 MB', 'Pesa más de 25 MB'), bad: true);
       return null;
     }
     key = _addNoteFile(f.name, f.bytes!);

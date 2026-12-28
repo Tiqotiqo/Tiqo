@@ -216,7 +216,7 @@ class _DrawBoardState extends State<DrawBoard> {
 
   Future<void> _write(String ext, List<int>? bytes) async {
     if (bytes == null || bytes.isEmpty) {
-      if (mounted) toast(context, tr('There is nothing drawn yet', 'Aún no hay nada dibujado'));
+      if (mounted) toast(context, tr('There is nothing drawn yet', 'Aún no hay nada dibujado'), bad: true);
       return;
     }
     final to = await FilePicker.platform.saveFile(fileName: '$_name.$ext', bytes: Uint8List.fromList(bytes));
@@ -246,7 +246,7 @@ class _DrawBoardState extends State<DrawBoard> {
       final n = _c.libraryItems.length - before;
       toast(context, tr('$n ${n == 1 ? 'shape' : 'shapes'} added', '$n ${n == 1 ? 'forma añadida' : 'formas añadidas'}'));
     } catch (_) {
-      toast(context, tr('That file has no shapes', 'Ese archivo no tiene formas'));
+      toast(context, tr('That file has no shapes', 'Ese archivo no tiene formas'), bad: true);
     }
   }
 
@@ -329,7 +329,7 @@ class _DrawBoardState extends State<DrawBoard> {
   }
 
   Widget _phoneHead() => Padding(
-        padding: const EdgeInsets.fromLTRB(M.side, 8, M.side, 10),
+        padding: const EdgeInsets.fromLTRB(M.side, M.top, M.side, 10),
         child: Row(children: [
           MRound(Ic.chevronLeft, tip: tr('Back', 'Volver'), onTap: _leave),
           const SizedBox(width: Sp.md),

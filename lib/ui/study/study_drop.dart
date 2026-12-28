@@ -28,7 +28,7 @@ const _maxFile = 25 * 1024 * 1024;
 }
 
 void _tellAdded(BuildContext context, Subject s, (int, List<String>) r, {String? topicId}) {
-  if (r.$2.isNotEmpty) toast(context, r.$2.length == 1 ? tr('${r.$2.first} is larger than 25 MB', '${r.$2.first} pesa más de 25 MB') : tr('${r.$2.length} files are larger than 25 MB', '${r.$2.length} archivos pesan más de 25 MB'));
+  if (r.$2.isNotEmpty) toast(context, r.$2.length == 1 ? tr('${r.$2.first} is larger than 25 MB', '${r.$2.first} pesa más de 25 MB') : tr('${r.$2.length} files are larger than 25 MB', '${r.$2.length} archivos pesan más de 25 MB'), bad: true);
   if (r.$1 == 0) return;
   final where = s.topics.where((t) => t.id == topicId).firstOrNull?.name ?? s.name;
   toast(context, r.$1 == 1 ? tr('1 file added to $where', '1 archivo añadido a $where') : tr('${r.$1} files added to $where', '${r.$1} archivos añadidos a $where'));

@@ -219,7 +219,7 @@ class NoPreview extends StatelessWidget {
         subtitle: body,
         action: path != null && isDesktop
             ? Btn(tr('Open with its app', 'Abrir con su programa'), icon: Ic.appWindow, primary: true, onTap: () async {
-                if (!await openExternal(path!) && context.mounted) toast(context, tr('No app could open it', 'Ningún programa ha podido abrirlo'));
+                if (!await openExternal(path!) && context.mounted) toast(context, tr('No app could open it', 'Ningún programa ha podido abrirlo'), bad: true);
               })
             : onSave == null
                 ? null
@@ -322,7 +322,7 @@ class _FilePeekState extends State<FilePeek> {
   }
 
   Future<void> _inside(String path, int size) async {
-    if (size > 60 << 20) return toast(context, tr('Too big to open from here', 'Demasiado grande para abrirlo desde aquí'));
+    if (size > 60 << 20) return toast(context, tr('Too big to open from here', 'Demasiado grande para abrirlo desde aquí'), bad: true);
     final b = await compute(_unzip, (widget.bytes, path));
     if (!mounted) return;
     b == null ? toast(context, tr('Couldn\'t open it: it may have a password', 'No se pudo abrir: puede tener contraseña'), bad: true) : widget.onOpen(fileName(path), b);

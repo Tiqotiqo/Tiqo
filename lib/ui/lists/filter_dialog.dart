@@ -95,7 +95,7 @@ Future<Task?> insertTemplate(BuildContext context, Sel sel, {DateTime? day}) asy
   final s = AppState.instance;
   final tpls = s.templates;
   if (tpls.isEmpty) {
-    toast(context, tr('No templates yet', 'Aún no hay plantillas'));
+    toast(context, tr('No templates yet', 'Aún no hay plantillas'), bad: true);
     return null;
   }
   final id = await pickSq<String>(context, tr('Use template', 'Usar plantilla'), [

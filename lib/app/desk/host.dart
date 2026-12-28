@@ -95,7 +95,7 @@ class DeskIslandHost {
     if (DateTime.now().difference(_born) < const Duration(seconds: 6)) return;
     final context = Nav.instance.navigatorKey.currentContext;
     if (context == null || !context.mounted) return;
-    toast(context, tr('This desktop doesn\'t allow bars pinned on top of the rest.', 'Este escritorio no deja poner barras fijas encima del resto.'));
+    toast(context, tr('This desktop doesn\'t allow bars pinned on top of the rest.', 'Este escritorio no deja poner barras fijas encima del resto.'), bad: true);
   }
 
   static Future<void> _close() async {

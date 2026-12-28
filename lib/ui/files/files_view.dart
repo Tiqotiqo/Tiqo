@@ -148,7 +148,7 @@ class _FilesViewState extends State<FilesView> with KeepsPlace {
         await FileThere.check(path);
         if (!mounted) return;
         setState(() {});
-        return toast(context, tr('It isn\'t where it was. Open it from its new place.', 'Ya no está donde estaba. Ábrelo desde su sitio nuevo.'));
+        return toast(context, tr('It isn\'t where it was. Open it from its new place.', 'Ya no está donde estaba. Ábrelo desde su sitio nuevo.'), bad: true);
       }
       toast(context, tr('Choose it again to open it', 'Vuelve a elegirlo para abrirlo'));
       return _pick();
@@ -227,7 +227,7 @@ class _FilesViewState extends State<FilesView> with KeepsPlace {
           child: EmptyHero(
             icon: Ic.folderOpen,
             title: tr('Your files, at hand', 'Tus archivos, a mano'),
-            body: tr('See, mark up and write on them without leaving Tiqotiqo.', 'Míralos, subráyalos y escribe encima sin salir de Tiqotiqo.'),
+            body: tr('See, mark up and write on them without leaving here.', 'Míralos, subráyalos y escribe encima, sin salir de aquí.'),
             action: tr('Open file', 'Abrir archivo'),
             actionIcon: Ic.folderOpen,
             onAction: _pick,

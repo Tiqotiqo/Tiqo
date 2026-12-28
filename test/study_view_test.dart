@@ -108,9 +108,11 @@ void main() {
       for (final tab in tabs) {
         await _open(t, size, tab, id: _fis.id);
         expect(find.byKey(ValueKey(tab)), findsOneWidget, reason: 'la pestaña abierta es $tab');
-        final cover = t.getRect(find.byKey(const ValueKey('cover')));
+        final art = t.getRect(find.byKey(const ValueKey('cover')));
         final line = t.getRect(find.byKey(const ValueKey('tabs-line')));
         final page = t.getRect(find.byType(StudyView));
+        if (phone) expect((art.left, art.right), (page.left, page.right), reason: '$tab: la portada ocupa todo el ancho');
+        final cover = phone ? Rect.fromLTRB(page.left + 16, art.top, page.right - 16, art.bottom) : art;
         expect(cover.left - page.left, closeTo(page.right - cover.right, .6), reason: 'márgenes iguales a los dos lados');
         expect((line.left, line.right), (cover.left, cover.right), reason: '$tab: las pestañas y la portada');
         expect(t.getRect(find.byKey(const ValueKey('badge'))).left, closeTo(cover.left, .6), reason: '$tab: el icono y la portada');

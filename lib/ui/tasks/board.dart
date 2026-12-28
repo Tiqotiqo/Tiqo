@@ -919,7 +919,7 @@ class _PhoneHeaderState extends State<_PhoneHeader> {
       if (w.count != null) (w.count == 1 ? tr('1 task', '1 tarea') : tr('${w.count} tasks', '${w.count} tareas')) else if (w.crumb != tr('Tasks', 'Tareas')) w.crumb else w.openCount == 0 ? tr('All caught up', 'Al día') : (w.openCount == 1 ? tr('1 pending', '1 pendiente') : tr('${w.openCount} pending', '${w.openCount} pendientes')),
     ].join(' · ');
     return Padding(
-      padding: const EdgeInsets.fromLTRB(M.side, Sp.sm, M.side, Sp.sm),
+      padding: const EdgeInsets.fromLTRB(M.side, M.top, M.side, Sp.sm),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 44),

@@ -43,6 +43,7 @@ class MToday extends StatefulWidget {
 
 class _MTodayState extends State<MToday> with SingleTickerProviderStateMixin {
   late final _turn = AnimationController(vsync: this, duration: Mo.panel, value: 1);
+  static const _fade = 64.0;
   double _side = 1;
   DateTime _day = dateOnly(DateTime.now());
   DateTime _today = dateOnly(DateTime.now());
@@ -133,7 +134,7 @@ class _MTodayState extends State<MToday> with SingleTickerProviderStateMixin {
         SidePull(
           onShift: (n) => _setDay(addDays(_day, n)),
           builder: (x) => PullAct(
-          top: 6 + barH,
+          top: M.top + barH,
           side: M.side,
           label: tr('Pull to add a task', 'Tira para apuntar'),
           ready: tr('Let go to write it', 'Suelta y escribe'),
@@ -142,7 +143,7 @@ class _MTodayState extends State<MToday> with SingleTickerProviderStateMixin {
           key: const ValueKey('today-list'),
           physics: physics,
           controller: _scroll,
-          padding: EdgeInsets.fromLTRB(M.side, 6 + barH + Sp.md, M.side, pad.bottom + Sp.xl),
+          padding: EdgeInsets.fromLTRB(M.side, M.top + barH + Sp.md, M.side, pad.bottom + Sp.xl),
           children: [
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(child: _DayHead(day: _day, isToday: isToday, title: title, onToday: () => _setDay(today))),
@@ -162,23 +163,7 @@ class _MTodayState extends State<MToday> with SingleTickerProviderStateMixin {
               );
             }),
             _slide(x, Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            ListenableBuilder(
-              listenable: _scroll,
-              builder: (_, child) {
-                // Al bajar, la frase se queda atrás y se pliega mientras la lista le pasa por encima.
-                final y = _scroll.hasClients ? _scroll.offset.clamp(0.0, 180.0) : 0.0;
-                final k = 1 - y / 180;
-                // Se apaga antes de que el rótulo de debajo le llegue, para no pisar texto con texto.
-                final fade = (1 - y / 80).clamp(0.0, 1.0);
-                return Opacity(
-                  opacity: fade * fade,
-                  child: Transform.translate(
-                    offset: Offset(0, y * .4),
-                    child: Transform.scale(scale: .92 + .08 * k, alignment: Alignment.topLeft, child: child),
-                  ),
-                );
-              },
-              child: Padding(
+            Padding(
                 // La frase empieza en el mismo borde que el título de encima.
                 padding: const EdgeInsets.fromLTRB(0, Sp.lg, Sp.xs, Sp.xs),
                 child: HoldHeight(key: ValueKey(('frase', _day)), child: DaySentence(
@@ -192,7 +177,6 @@ class _MTodayState extends State<MToday> with SingleTickerProviderStateMixin {
                   onOverdue: () => Nav.instance.select(const Sel.smart(SmartList.all)),
                 )),
               ),
-            ),
             if (start) Padding(
               padding: const EdgeInsets.only(top: Sp.md),
               child: StartCard(pad: Sp.lg, onHide: () {
@@ -259,11 +243,20 @@ class _MTodayState extends State<MToday> with SingleTickerProviderStateMixin {
           left: 0,
           right: 0,
           top: 0,
-          height: pad.top + barH + Sp.xl,
+          height: pad.top + M.top + barH + _fade,
           child: IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [for (final a in const [1.0, .94, .0]) M.bg.withValues(alpha: a)], stops: const [0, .62, 1]),
+            child: ListenableBuilder(
+              listenable: _scroll,
+              builder: (_, child) => Opacity(opacity: _scroll.hasClients ? (_scroll.offset / 28).clamp(0.0, 1.0) : 0, child: child),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [for (var i = 0; i <= 10; i++) M.bg.withValues(alpha: .5 + .5 * math.cos(math.pi * i / 10))],
+                    stops: [for (var i = 0; i <= 10; i++) 1 - _fade / (pad.top + M.top + barH + _fade) * (1 - i / 10)],
+                  ),
+                ),
               ),
             ),
           ),
@@ -271,7 +264,7 @@ class _MTodayState extends State<MToday> with SingleTickerProviderStateMixin {
         Positioned(
           left: M.side,
           right: M.side,
-          top: 6,
+          top: M.top,
           height: barH,
           child: Row(children: [
             MenuDots(onTap: widget.onMenu),
@@ -279,12 +272,12 @@ class _MTodayState extends State<MToday> with SingleTickerProviderStateMixin {
               child: ListenableBuilder(
                 listenable: _scroll,
                 builder: (_, child) {
-                  final v = _scroll.hasClients ? ((_scroll.offset - 28) / 30).clamp(0.0, 1.0) : 0.0;
+                  final v = _scroll.hasClients ? ((_scroll.offset - 52) / 24).clamp(0.0, 1.0) : 0.0;
                   return Opacity(opacity: v, child: Transform.translate(offset: Offset(0, 8 * (1 - v)), child: child));
                 },
                 child: ExcludeSemantics(child: IgnorePointer(child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: Sp.md),
-                  child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, letterSpacing: -.4, color: C.text)),
+                  child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(title, maxLines: 1, style: TextStyle(fontSize: Fs.x3, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.1, color: C.text))),
                 ))),
               ),
             ),

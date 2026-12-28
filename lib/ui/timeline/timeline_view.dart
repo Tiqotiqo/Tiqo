@@ -15,7 +15,7 @@ import '../kit.dart';
 import '../../mobile/m_kit.dart' show M;
 import '../tasks/priority_mark.dart';
 import '../tasks/task_detail.dart';
-import '../tasks/task_fx.dart' show finishTask;
+import '../tasks/task_fx.dart' show TaskSpot, finishTask;
 import '../../app/lang.dart';
 import '../calendar/blocks.dart' show Paint2;
 import '../motion/motion.dart' show StrikeText;
@@ -1014,7 +1014,7 @@ class _TimelineViewState extends State<TimelineView> with TickerProviderStateMix
               onHorizontalDragUpdate: (d) => setState(() => _dragPx += d.delta.dx),
               onHorizontalDragEnd: (_) => _endDrag(t),
               child: Stack(clipBehavior: Clip.none, children: [
-                Positioned.fill(child: body),
+                Positioned.fill(child: TaskSpot(id: t.id, child: body)),
                 if (!t.milestone) ...[
                   Positioned(left: -2, top: 0, bottom: 0, width: 8, child: edge('start')),
                   Positioned(right: -2, top: 0, bottom: 0, width: 8, child: edge('end')),

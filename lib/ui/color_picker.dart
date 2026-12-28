@@ -113,7 +113,7 @@ class _ColorPickerState extends State<_ColorPicker> {
     final d = await Clipboard.getData(Clipboard.kTextPlain);
     final p = parseHex(d?.text ?? '');
     if (p == null) {
-      if (mounted) toast(context, tr('There\'s no color on the clipboard (#RRGGBB)', 'En el portapapeles no hay un color (#RRGGBB)'));
+      if (mounted) toast(context, tr('There\'s no color on the clipboard (#RRGGBB)', 'En el portapapeles no hay un color (#RRGGBB)'), bad: true);
       return;
     }
     _set(HSVColor.fromColor(Color(p)));
