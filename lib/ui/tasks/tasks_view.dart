@@ -104,8 +104,11 @@ class _TasksViewState extends State<TasksView> {
     final view = readOnly ? 'list' : s.viewOf(sel);
     if (_wasSel == sel && _wasView != null && _wasView != view) {
       _keepSeen = true;
-      TaskMorph.capture(_area.currentContext?.findRenderObject())?.play(context);
+      final trip = TaskMorph.capture(_area.currentContext?.findRenderObject(), view: _wasView!);
+      _morphing = trip != null;
+      trip?.play(context, view: view);
     }
+    if (_wasSel != sel) _morphing = false;
     _wasSel = sel;
     _wasView = view;
     final kanban = view == 'kanban';
@@ -141,7 +144,7 @@ class _TasksViewState extends State<TasksView> {
     );
   }
 
-  bool _keepSeen = false;
+  bool _keepSeen = false, _morphing = false;
 
   Widget _page(BuildContext context, AppState s, Nav nav, Tq tq, Sel sel, TaskList? list, SavedFilter? filter, List<Task> all, int openCount,
       {required bool readOnly, required String view, required bool kanban, required bool timeline, required bool wideTime}) {
@@ -225,8 +228,9 @@ class _TasksViewState extends State<TasksView> {
       Expanded(
         key: _area,
         child: AnimatedSwitcher(
-          duration: Mo.page,
-          switchInCurve: Mo.ease,
+          duration: _morphing ? TaskMorph.time : Mo.page,
+          reverseDuration: _morphing ? Mo.fast : null,
+          switchInCurve: _morphing ? TaskMorph.arrive : Mo.ease,
           child: KeyedSubtree(
             key: ValueKey('${sel.hashCode}-$view'),
             child: kanban
@@ -543,6 +547,7 @@ class TasksTalk extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (tasks.isEmpty) return const SizedBox.shrink();
     final now = DateTime.now();
     final open = tasks.where((t) => t.isOpen && !t.isNote).toList();
     final spans = <InlineSpan>[];

@@ -75,4 +75,43 @@ void main() {
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 8));
   });
+
+  testWidgets('al cambiar de vista las tareas viajan y no queda nada encima', (t) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(1400, 900);
+    addTearDown(t.view.reset);
+    await t.pumpWidget(MultiProvider(providers: [
+      ChangeNotifierProvider.value(value: AppState.instance),
+      ChangeNotifierProvider.value(value: Nav.instance),
+      ChangeNotifierProvider.value(value: FocusController.instance),
+      ChangeNotifierProvider.value(value: Wallpaper.instance),
+      ChangeNotifierProvider.value(value: Vault.instance),
+      ChangeNotifierProvider.value(value: NoteNav.instance),
+    ], child: const TiqoApp()));
+    Future<void> rest() async {
+      for (var i = 0; i < 8; i++) {
+        await t.pump(const Duration(milliseconds: 200));
+      }
+    }
+
+    final s = AppState.instance, now = DateTime.now();
+    final list = s.addList('Viaje');
+    s.addTask(Task(id: 'viaja', title: 'Hacer la maleta', listId: list.id, due: now, createdAt: now, updatedAt: now));
+    Nav.instance.go(Dest.tasks);
+    Nav.instance.select(Sel.list(list.id));
+    await rest();
+    final flying = find.byWidgetPredicate((w) => w is CustomPaint && '${w.painter.runtimeType}' == '_MorphPainter');
+    for (final v in const ['kanban', 'list', 'timeline', 'kanban', 'timeline', 'list']) {
+      s.setView(Nav.instance.sel, v);
+      for (var i = 0; i < 6; i++) {
+        await t.pump(const Duration(milliseconds: 30));
+      }
+      expect(flying, findsOneWidget, reason: v);
+      await rest();
+      expect(flying, findsNothing, reason: v);
+      expect(t.takeException(), isNull, reason: v);
+    }
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 8));
+  });
 }
