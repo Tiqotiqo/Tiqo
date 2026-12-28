@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -76,7 +78,7 @@ class _CountdownsViewState extends State<CountdownsView> {
             TextSpan(text: tr('Next up, ', 'Lo próximo, '), style: SentenceText.grey),
             WidgetSpan(alignment: PlaceholderAlignment.middle, child: SentenceFact(icon: Ic.hourglass, text: next.title.isEmpty ? tr('Untitled', 'Sin título') : next.title, tint: C.text2, onTap: () => _edit(context, next))),
             TextSpan(text: left < 2 ? ', ' : tr(' in ', ' en '), style: SentenceText.grey),
-            TextSpan(text: left == 0 ? tr('today', 'hoy') : (left == 1 ? tr('tomorrow', 'mañana') : tr('$left days', '$left días')), style: TextStyle(color: C.text, fontWeight: FontWeight.w700)),
+            TextSpan(text: left == 0 ? tr('today', 'hoy') : (left == 1 ? tr('tomorrow', 'mañana') : tr('$left\u00A0days', '$left\u00A0días')), style: TextStyle(color: C.text, fontWeight: FontWeight.w700)),
             TextSpan(text: '.', style: SentenceText.grey),
           ]),
         ),
@@ -262,8 +264,14 @@ class _Card extends StatelessWidget {
           Glyph(c.emoji, color: days < 0 ? C.faint : color, size: 20),
           const SizedBox(width: Sp.sm),
           Expanded(
-            child: Text(c.title.isEmpty ? tr('Untitled', 'Sin título') : c.title,
-                maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w600, color: C.text, fontSize: Fs.md, height: 1.3)),
+            child: LayoutBuilder(builder: (context, b) {
+              final title = c.title.isEmpty ? tr('Untitled', 'Sin título') : c.title;
+              final style = TextStyle(fontWeight: FontWeight.w600, color: C.text, fontSize: Fs.md, height: 1.3);
+              final word = TextPainter(text: TextSpan(text: title.split(RegExp(r'\s+')).reduce((a, b) => a.length >= b.length ? a : b), style: DefaultTextStyle.of(context).style.merge(style)), textDirection: Directionality.of(context), textScaler: MediaQuery.textScalerOf(context))..layout();
+              final k = word.width <= b.maxWidth ? 1.0 : max(.8, (b.maxWidth - 1) / word.width);
+              word.dispose();
+              return Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: style.copyWith(fontSize: Fs.md * k, height: 1.3 / k));
+            }),
           ),
           if (c.yearly) Tooltip(message: tr('Every year', 'Cada año'), child: Icon(Ic.repeat, size: 14, color: C.faint)),
         ]),
