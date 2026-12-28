@@ -295,7 +295,8 @@ void main() {
     expect([for (final f in auto.faces(LookMode.system)) (f.$1, f.$2.bg)], [('', 'papel'), ('_n', 'grafito')]);
     expect([for (final f in auto.faces(LookMode.light)) f.$2.bg], ['papel']);
     expect([for (final f in auto.faces(LookMode.dark)) f.$2.bg], ['grafito']);
-    expect(WStyle.base.faces(LookMode.system), hasLength(1));
+    expect(WStyle.parse('oceano:100').faces(LookMode.system), hasLength(1));
+    expect(WStyle.base.auto, isTrue);
     expect(WStyle.parse('auto:80').auto, isTrue);
     expect(debugDefaultTargetPlatformOverride, null);
   });

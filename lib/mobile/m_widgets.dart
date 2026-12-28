@@ -13,7 +13,9 @@ import '../app/nav.dart';
 import '../app/theme.dart';
 import '../data/app_state.dart';
 import '../data/models.dart';
-import '../ui/common.dart' show isoWeek, toast;
+import '../ui/common.dart' show isoWeek, studyTime, toast;
+import '../ui/countdowns/countdowns_view.dart' show CountCover;
+import '../ui/focus/dot_matrix.dart';
 import '../ui/glyph.dart';
 import '../ui/mascot.dart' show Mascot, TiqoMood;
 import 'm_kit.dart';
@@ -108,7 +110,7 @@ class HomeWidgets {
         for (final d in days) {
           final w = _build(e.key, d, d == today ? now : d);
           if (w == null) continue;
-          await HomeWidget.renderFlutterWidget(_Frame(size: e.value.$2, style: WStyle.of(e.key), child: w), key: 'w_${e.key}_${DateFormat('yyyyMMdd').format(d)}', logicalSize: e.value.$2, pixelRatio: 3);
+          await HomeWidget.renderFlutterWidget(_Frame(size: e.value.$2, style: WStyle.of(e.key).on(C.light), child: w), key: 'w_${e.key}_${DateFormat('yyyyMMdd').format(d)}', logicalSize: e.value.$2, pixelRatio: 3);
         }
         await HomeWidget.updateWidget(androidName: e.value.$1, iOSName: e.value.$1);
       }
@@ -143,7 +145,7 @@ class HomeWidgets {
 
   static final _gallery = [
     ('today', tr('Today', 'Hoy'), tr('Today\'s tasks and a button to add more.', 'Tus tareas de hoy y un botón para apuntar.')),
-    ('week', tr('Week', 'Semana'), tr('The next 7 days at a glance.', 'Los próximos 7 días de un vistazo.')),
+    ('week', tr('Week', 'Semana'), tr('Your week and what comes next.', 'Tu semana y lo que viene.')),
     ('focus', 'Focus', tr('Your focus time for the day.', 'Tu tiempo de concentración del día.')),
     ('countdown', tr('Countdown', 'Cuenta atrás'), tr('The days left until your date.', 'Los días que faltan para tu fecha.')),
   ];
@@ -263,31 +265,29 @@ List<Task> _dayTasks(DateTime day) {
     ..sort(s.compareFor(SortBy.smart));
 }
 
-const _ink = Color(0xFF17151F);
-const _violet = Color(0xFF7B61FF);
+const _ink = Lt.text;
 
 class _Pal {
-  const _Pal(this.name, this.bg, this.lip, {this.dark = true});
+  const _Pal(this.name, this.bg, {this.dark = true});
   final String name;
   final Color bg;
-  final Color lip;
   final bool dark;
 }
 
 final _pals = <String, _Pal>{
-  'auto': _Pal(tr('Light or dark', 'Claro u oscuro'), Color(0xFFFFFFFF), Color(0xFFE6E6EA), dark: false),
-  'uva': _Pal(tr('Grape', 'Uva'), Color(0xFF7B61FF), Color(0xFF5E45E0)),
-  'lavanda': _Pal(tr('Lavender', 'Lavanda'), Color(0xFFDCD5FB), Color(0xFFC3B8F3), dark: false),
-  'medianoche': _Pal(tr('Midnight', 'Medianoche'), Color(0xFF221D45), Color(0xFF15112E)),
-  'grafito': _Pal(tr('Graphite', 'Grafito'), Color(0xFF1C1C21), Color(0xFF111114)),
-  'pizarra': _Pal(tr('Slate', 'Pizarra'), Color(0xFF2E3A48), Color(0xFF1F2833)),
-  'oceano': _Pal(tr('Ocean', 'Océano'), Color(0xFF1F5FA8), Color(0xFF174A84)),
-  'bosque': _Pal(tr('Forest', 'Bosque'), Color(0xFF22634B), Color(0xFF194B39)),
-  'ciruela': _Pal(tr('Plum', 'Ciruela'), Color(0xFF5E2E66), Color(0xFF47224D)),
-  'salvia': _Pal(tr('Sage', 'Salvia'), Color(0xFFD4E2CF), Color(0xFFBCCFB5), dark: false),
-  'arena': _Pal(tr('Sand', 'Arena'), Color(0xFFEFE8DC), Color(0xFFDDD3C3), dark: false),
-  'rosa': _Pal(tr('Pink', 'Rosa'), Color(0xFFF6DCE6), Color(0xFFE8C4D2), dark: false),
-  'nube': _Pal(tr('Cloud', 'Nube'), Dk.text, Color(0xFFDEDDE5), dark: false),
+  'auto': _Pal(tr('Light or dark', 'Claro u oscuro'), Lt.s2, dark: false),
+  'grafito': _Pal(tr('Black', 'Negro'), Dk.s1),
+  'nube': _Pal(tr('White', 'Blanco'), Lt.s2, dark: false),
+  'arena': _Pal(tr('Sand', 'Arena'), Color(0xFFEAE3D6), dark: false),
+  'salvia': _Pal(tr('Sage', 'Salvia'), Color(0xFFCFDBC9), dark: false),
+  'rosa': _Pal(tr('Pink', 'Rosa'), Color(0xFFEBD3D6), dark: false),
+  'lavanda': _Pal(tr('Lavender', 'Lavanda'), Color(0xFFD6D3E6), dark: false),
+  'pizarra': _Pal(tr('Slate', 'Pizarra'), Color(0xFF2B343E)),
+  'oceano': _Pal(tr('Ocean', 'Océano'), Color(0xFF26486B)),
+  'medianoche': _Pal(tr('Midnight', 'Medianoche'), Color(0xFF1B2138)),
+  'bosque': _Pal(tr('Forest', 'Bosque'), Color(0xFF264A3C)),
+  'ciruela': _Pal(tr('Plum', 'Ciruela'), Color(0xFF4A2F4C)),
+  'uva': _Pal(tr('Grape', 'Uva'), Color(0xFF4B4272)),
 };
 
 class WStyle {
@@ -295,7 +295,7 @@ class WStyle {
   final String bg;
   final int op;
 
-  static const base = WStyle('uva', 100);
+  static const base = WStyle('auto', 100);
 
   bool get auto => bg == 'auto';
 
@@ -309,11 +309,11 @@ class WStyle {
           LookMode.system => [('', on(true)), ('_n', on(false))],
         };
 
-  static WStyle of(String kind) => WStyle(const {'today': 'uva', 'week': 'oceano', 'focus': 'medianoche', 'countdown': 'lavanda'}[kind] ?? 'uva', 100);
+  static WStyle of(String kind) => base;
 
   static WStyle parse(String raw) {
     final p = raw.split(':');
-    return WStyle(_pals.containsKey(p.first) ? p.first : 'uva', p.length > 1 ? (int.tryParse(p[1]) ?? 100).clamp(0, 100) : 100);
+    return WStyle(_pals.containsKey(p.first) ? p.first : 'auto', p.length > 1 ? (int.tryParse(p[1]) ?? 100).clamp(0, 100) : 100);
   }
 
   @override
@@ -341,132 +341,62 @@ class _WT {
   bool get solid => op >= 100;
   bool get dark => inv || pal.dark;
   Color get bg => pal.bg.withValues(alpha: op / 100);
-  Color get lip => pal.lip;
-  Color get fg => dark ? Colors.white : _ink;
-  Color get soft => dark ? const Color(0xC7FFFFFF) : const Color(0xA617151F);
-  Color get faint => dark ? const Color(0x38FFFFFF) : const Color(0x2617151F);
-  Color get card => inv ? const Color(0x59101016) : (dark ? const Color(0x1FFFFFFF) : const Color(0x0F17151F));
-  Color get cardFg => fg;
-  Color get cardSoft => soft;
-  Color get cardLip => Colors.transparent;
-  Color get accent => inv ? _ink : (const {'grafito', 'medianoche', 'pizarra', 'nube', 'papel'}.contains(key) ? _violet : (pal.dark ? pal.bg : _ink));
-  Color get glow => dark ? Colors.white : _violet;
+  Color get fg => dark ? Dk.text : _ink;
+  Color get soft => fg.withValues(alpha: .62);
+  Color get faint => fg.withValues(alpha: .14);
+  Color get card => inv ? const Color(0x59101016) : fg.withValues(alpha: .08);
+  Color get late => dark ? Dk.late : Lt.late;
   Color prio(Priority p) => switch (p) {
         Priority.high => dark ? Dk.red : Lt.red,
         Priority.medium => dark ? Dk.amber : Lt.amber,
         Priority.low => dark ? Dk.blue : Lt.blue,
-        Priority.none => inv ? Colors.white70 : const Color(0xFFC2BFCE),
+        Priority.none => soft,
       };
   List<Shadow>? get shadows => inv ? const [Shadow(color: Color(0x99000000), blurRadius: 6, offset: Offset(0, 1))] : null;
 
-  TextStyle t(double size, {FontWeight w = FontWeight.w800, Color? c, double h = 1.2, double? ls}) =>
+  TextStyle t(double size, {FontWeight w = FontWeight.w500, Color? c, double h = 1.2, double? ls}) =>
       _t(size, w: w, c: c ?? fg, h: h, ls: ls).copyWith(shadows: shadows);
-  TextStyle big(double size, {Color? c, double h = 1.05}) => t(size, w: FontWeight.w900, c: c, h: h, ls: -.8);
+  TextStyle big(double size, {Color? c, double h = 1.05}) => t(size, w: FontWeight.w700, c: c, h: h, ls: -size * .03);
 }
 
 _WT _theme(BuildContext context) => _WT(context.dependOnInheritedWidgetOfExactType<_StyleScope>()?.style ?? WStyle.base);
 
-int _seed(DateTime d) => d.year * 400 + d.month * 32 + d.day;
-
-String _pick(List<String> xs, DateTime d) => xs[_seed(d) % xs.length];
+const _r = 26.0;
 
 class _Scene extends StatelessWidget {
-  const _Scene({required this.w, required this.child, this.confetti = false});
+  const _Scene({required this.w, required this.child});
   final _WT w;
   final Widget child;
-  final bool confetti;
 
   @override
-  Widget build(BuildContext context) {
-    final r = BorderRadius.circular(28);
-    final body = CustomPaint(painter: confetti ? const _Confetti() : null, child: child);
-    if (w.inv) return body;
-    return Container(
-      decoration: BoxDecoration(borderRadius: r),
-      child: ClipRRect(borderRadius: r, child: ColoredBox(color: w.bg, child: body)),
-    );
-  }
+  Widget build(BuildContext context) => w.inv ? child : ClipRRect(borderRadius: BorderRadius.circular(_r), child: ColoredBox(color: w.bg, child: child));
 }
 
-class _Confetti extends CustomPainter {
-  const _Confetti();
+Widget _tiqo(TiqoMood mood, double size) => Mascot(mood: mood, size: size);
 
-  static void star(Canvas c, Offset o, double r, Paint p) {
-    final k = r * .18;
-    c.drawPath(
-      Path()
-        ..moveTo(o.dx, o.dy - r)
-        ..quadraticBezierTo(o.dx + k, o.dy - k, o.dx + r, o.dy)
-        ..quadraticBezierTo(o.dx + k, o.dy + k, o.dx, o.dy + r)
-        ..quadraticBezierTo(o.dx - k, o.dy + k, o.dx - r, o.dy)
-        ..quadraticBezierTo(o.dx - k, o.dy - k, o.dx, o.dy - r)
-        ..close(),
-      p,
-    );
-  }
+class _Dots extends CustomPainter {
+  const _Dots(this.v, this.n, this.on, this.off);
+  final double v;
+  final int n;
+  final Color on, off;
 
   @override
   void paint(Canvas c, Size s) {
-    const cs = [Color(0xFFFFD43B), Color(0xFFFF6FB5), Color(0xFF4CC9FF), Colors.white, Color(0xFF9B7BFF), Color(0xFF5BE38E)];
-    final r = math.Random(11);
-    for (var i = 0; i < 30; i++) {
-      final o = Offset(r.nextDouble() * s.width, r.nextDouble() * s.height * .75);
-      c.save();
-      c.translate(o.dx, o.dy);
-      c.rotate(r.nextDouble() * math.pi);
-      final p = Paint()..color = cs[i % cs.length];
-      switch (i % 3) {
-        case 0:
-          c.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(-3.5, -1.6, 7, 3.2), const Radius.circular(1.2)), p);
-        case 1:
-          c.drawCircle(Offset.zero, 2, p);
-        default:
-          star(c, Offset.zero, 3.2, p);
-      }
-      c.restore();
+    final r = s.height / 2, step = (s.width - s.height) / (n - 1);
+    for (var i = 0; i < n; i++) {
+      c.drawCircle(Offset(r + i * step, r), r, Paint()..color = i < v * n ? on : off);
     }
   }
 
   @override
-  bool shouldRepaint(_Confetti o) => false;
+  bool shouldRepaint(_Dots o) => o.v != v || o.n != n || o.on != on || o.off != off;
 }
-
-Widget _at(_WT w, {double? left, double? right, double? top, double? bottom, required Widget child}) {
-  double? f(double? v) => v == null ? null : (w.inv ? math.max(0, v) : v);
-  return Positioned(left: f(left), right: f(right), top: f(top), bottom: f(bottom), child: child);
-}
-
-Widget _tiqo(_WT w, TiqoMood mood, double size, {bool flip = false}) => Mascot(mood: mood, size: size, tint: w.glow, flip: flip);
-
-Widget _bar(_WT w, double v, {double h = 8}) => ClipRRect(
-      borderRadius: BorderRadius.circular(h),
-      child: SizedBox(
-        height: h,
-        child: Stack(children: [
-          Positioned.fill(child: ColoredBox(color: w.faint)),
-          FractionallySizedBox(
-            widthFactor: v.clamp(0.0, 1.0),
-            child: DecoratedBox(decoration: BoxDecoration(color: w.dark ? Colors.white : _ink, borderRadius: BorderRadius.circular(h))),
-          ),
-        ]),
-      ),
-    );
-
-Widget _chunk(_WT w, {required Widget child, EdgeInsets pad = const EdgeInsets.fromLTRB(10, 7, 10, 7), double r = 16}) => Container(
-      decoration: BoxDecoration(color: w.cardLip, borderRadius: BorderRadius.circular(r)),
-      padding: EdgeInsets.only(bottom: w.inv ? 0 : 3),
-      child: Container(
-        padding: pad,
-        decoration: BoxDecoration(color: w.card, borderRadius: BorderRadius.circular(r)),
-        child: child,
-      ),
-    );
 
 Widget _round(_WT w, IconData icon, double size) => Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(color: w.dark ? Colors.white : _ink, shape: BoxShape.circle),
-      child: Icon(icon, size: size * .5, color: w.dark ? (w.inv ? _ink : w.accent) : Colors.white),
+      decoration: BoxDecoration(color: w.fg, shape: BoxShape.circle),
+      child: Icon(icon, size: size * .46, color: w.inv ? _ink : w.pal.bg),
     );
 
 class _TodayW extends StatelessWidget {
@@ -483,113 +413,71 @@ class _TodayW extends StatelessWidget {
         if (a.hasTime != b.hasTime) return a.hasTime ? -1 : 1;
         return a.hasTime ? a.due!.compareTo(b.due!) : 0;
       });
-    final isToday = dateOnly(now) == day;
-    final late = isToday
+    final late = dateOnly(now) == day
         ? (s.tasks.values.where((t) => t.isOpen && !t.isNote && !t.template && t.deletedAt == null && t.parentId == null && t.due != null && dateOnly(t.due!).isBefore(day)).toList()
           ..sort((a, b) => a.due!.compareTo(b.due!)))
         : <Task>[];
-    final done = all.length - open.length;
     final allDone = all.isNotEmpty && open.isEmpty && late.isEmpty;
-    final hour = isToday ? now.hour : 9;
-    final TiqoMood mood;
-    final String head;
-    final String sub;
-    if (allDone) {
-      mood = TiqoMood.dance;
-      head = _pick([tr('All done!', '¡Todo hecho!'), tr('Perfect day!', '¡Día redondo!'), tr('You nailed it!', '¡Lo has bordado!')], day);
-      sub = tr('Tiqo is dancing for you', 'Tiqo está bailando por ti');
-    } else if (late.isNotEmpty) {
-      mood = TiqoMood.think;
-      head = late.length == 1 ? tr('You missed one', 'Se te pasó una') : tr('You missed ${late.length}', 'Se te pasaron ${late.length}');
-      sub = open.isEmpty ? tr('Nothing else today', 'Hoy no tienes más') : tr('And ${open.length == 1 ? '1 left' : '${open.length} left'} today', 'Y hoy ${open.length == 1 ? 'queda 1' : 'quedan ${open.length}'}');
-    } else if (all.isEmpty) {
-      mood = TiqoMood.sleep;
-      head = tr('Clear day', 'Día despejado');
-      sub = tr('Tap + to add something', 'Toca + para apuntar algo');
-    } else if (hour >= 21) {
-      mood = TiqoMood.look;
-      head = open.length == 1 ? tr('1 left before bed', 'Queda 1 antes de dormir') : tr('${open.length} left and it\'s late', 'Quedan ${open.length} y es tarde');
-      sub = tr('$done of ${all.length} done', '$done de ${all.length} hechas');
-    } else if (done == 0) {
-      mood = hour < 12 ? TiqoMood.stretch : TiqoMood.wave;
-      head = hour < 12 ? tr('Good morning!', '¡Buenos días!') : _pick([tr('Let\'s go!', '¡Vamos a por ello!'), tr('Start with one!', '¡Empieza por una!')], day);
-      sub = open.length == 1 ? tr('You have 1 task today', 'Tienes 1 tarea hoy') : tr('You have ${open.length} tasks today', 'Tienes ${open.length} tareas hoy');
-    } else {
-      mood = TiqoMood.happy;
-      head = open.length == 1 ? tr('Only 1 left!', '¡Solo te queda 1!') : tr('${open.length} left!', '¡Te quedan ${open.length}!');
-      sub = tr('$done of ${all.length} done', '$done de ${all.length} hechas');
-    }
-    final w = _theme(context);
     final queue = [...late, ...open];
-    final shown = queue.take(2).toList();
-    final more = queue.length - shown.length;
+    final w = _theme(context);
+    final grey = w.t(13, c: w.soft);
+    final bold = w.t(13, w: FontWeight.w600);
     return _Scene(
       w: w,
-      confetti: allDone,
       child: Stack(children: [
-        _at(w, right: -4, bottom: -22, child: _tiqo(w, mood, 146)),
-        Positioned(right: 12, top: 12, child: _round(w, Ic.plus, 36)),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 120, 12),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(toBeginningOfSentenceCase(DateFormat(Lang.es ? "EEEE d 'de' MMMM" : "EEEE, MMMM d", Lang.code).format(day)), maxLines: 1, overflow: TextOverflow.ellipsis, style: w.t(11.5, c: w.soft)),
-            const SizedBox(height: 2),
-            if (shown.isEmpty)
-              Text(head, maxLines: 2, overflow: TextOverflow.ellipsis, style: w.big(22))
-            else
-              FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(head, maxLines: 1, style: w.big(22))),
-            const SizedBox(height: 6),
-            if (all.isNotEmpty && !allDone && late.isEmpty)
-              Row(children: [
-                Expanded(child: _bar(w, done / all.length)),
-                const SizedBox(width: 8),
-                Text('$done/${all.length}', style: w.t(12, w: FontWeight.w900)),
-              ])
-            else
-              Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: w.t(12, c: w.soft)),
-            const Spacer(),
-            if (shown.isNotEmpty)
-              _chunk(
-                w,
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  for (final t in shown)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 2.5),
-                      child: Row(children: [
-                        Container(
-                          width: 15,
-                          height: 15,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: late.contains(t)
-                                  ? (w.dark ? const Color(0xFFFFB3B0) : const Color(0xFFD93A40))
-                                  : w.prio(t.priority),
-                              width: 2.2,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: w.t(12.5, c: w.cardFg))),
-                        const SizedBox(width: 6),
-                        if (late.contains(t))
-                          Text(
-                            calDays(dateOnly(t.due!), day) == 1 ? tr('yesterday', 'ayer') : DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(t.due!).replaceAll('.', ''),
-                            style: w.t(11, w: FontWeight.w900, c: w.dark ? const Color(0xFFFFC9C6) : const Color(0xFFD93A40)),
-                          )
-                        else if (t.hasTime)
-                          Text(_hm(t.due!), style: w.t(11, c: w.cardSoft)),
-                      ]),
-                    ),
-                  if (more > 0)
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Padding(padding: const EdgeInsets.only(left: 23, top: 1), child: Text(tr('+$more more', '+$more más'), style: w.t(10.5, c: w.cardSoft))),
-                    ),
-                ]),
-              ),
+        Positioned(right: 14, top: 14, child: _round(w, Ic.plus, 36)),
+        Positioned(
+          left: 18,
+          right: 62,
+          top: 14,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text.rich(
+              TextSpan(text: toBeginningOfSentenceCase(DateFormat('EEEE', Lang.code).format(day)), children: [TextSpan(text: '.', style: TextStyle(color: w.dark ? Dk.red : Lt.red))]),
+              maxLines: 1,
+              style: w.big(25),
+            ),
+            const SizedBox(height: 1),
+            Text.rich(
+              TextSpan(style: grey, children: [
+                if (allDone)
+                  TextSpan(text: tr('All done. Enjoy it.', 'Todo hecho. Disfrútalo.'))
+                else if (queue.isEmpty)
+                  TextSpan(text: tr('A clear day.', 'Día despejado.'))
+                else ...[
+                  if (open.isNotEmpty) TextSpan(text: open.length == 1 ? tr('1 task', '1 tarea') : tr('${open.length} tasks', '${open.length} tareas'), style: bold),
+                  if (open.isNotEmpty && late.isNotEmpty) TextSpan(text: tr(' and ', ' y ')),
+                  if (late.isNotEmpty) TextSpan(text: late.length == 1 ? tr('1 overdue', '1 vencida') : tr('${late.length} overdue', '${late.length} vencidas'), style: bold.copyWith(color: w.late)),
+                ],
+              ]),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ]),
         ),
+        if (queue.isEmpty)
+          Positioned(right: 10, bottom: -8, child: _tiqo(allDone ? TiqoMood.dance : TiqoMood.sleep, 104))
+        else
+          Positioned(
+            left: 18,
+            right: 18,
+            top: 70,
+            child: Column(children: [
+              for (final t in queue.take(3))
+                SizedBox(
+                  height: 30,
+                  child: Row(children: [
+                    Container(width: 16, height: 16, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: w.prio(t.priority), width: 1.6))),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: w.t(14.5))),
+                    const SizedBox(width: 8),
+                    if (late.contains(t))
+                      Text(calDays(dateOnly(t.due!), day) == 1 ? tr('Yesterday', 'Ayer') : DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(t.due!).replaceAll('.', ''), style: w.t(12, c: w.late))
+                    else if (t.hasTime)
+                      Text(_hm(t.due!), style: w.t(12, c: w.soft)),
+                  ]),
+                ),
+            ]),
+          ),
       ]),
     );
   }
@@ -618,69 +506,59 @@ class _WeekW extends StatelessWidget {
     next.sort((a, b) => a.$1.compareTo(b.$1));
     final load = [for (final d in week) _dayTasks(d).where((t) => t.isOpen).length + s.eventsOn(d).length];
     final w = _theme(context);
-    final ink = w.dark ? Colors.white : _ink;
     return _Scene(
       w: w,
-      child: Stack(children: [
-        _at(w, right: 4, top: -6, child: _tiqo(w, next.isEmpty ? TiqoMood.sleep : TiqoMood.look, 46)),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text(toBeginningOfSentenceCase(DateFormat('MMMM', Lang.code).format(day)), style: w.big(20)),
-              const SizedBox(width: 6),
-              Padding(padding: const EdgeInsets.only(bottom: 2), child: Text(tr('week ${isoWeek(day)}', 'semana ${isoWeek(day)}'), style: w.t(11, c: w.soft))),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+              Expanded(child: Text(toBeginningOfSentenceCase(DateFormat('MMMM', Lang.code).format(day)), style: w.big(22))),
+              Text(tr('Week ${isoWeek(day)}', 'Semana ${isoWeek(day)}'), style: w.t(12, c: w.soft)),
             ]),
-            const SizedBox(height: 8),
-            Row(children: [
-              for (var i = 0; i < 7; i++)
-                Expanded(
-                  child: Builder(builder: (_) {
-                    final on = week[i] == day;
-                    return Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 2),
-                      padding: const EdgeInsets.symmetric(vertical: 5),
-                      decoration: BoxDecoration(
-                        color: on ? (w.dark ? Colors.white : _ink) : w.card,
-                        borderRadius: BorderRadius.circular(13),
-                                              ),
-                      child: Column(children: [
-                        Text(DateFormat('EEEEE', Lang.code).format(week[i]).toUpperCase(), style: on ? _t(9.5, w: FontWeight.w900, c: w.dark ? w.accent : Colors.white70) : w.t(9.5, w: FontWeight.w900, c: w.soft)),
-                        Text('${week[i].day}', style: on ? _t(15.5, w: FontWeight.w900, c: w.dark ? _ink : Colors.white, h: 1.15) : w.t(15.5, w: FontWeight.w900, c: ink, h: 1.15)),
-                        const SizedBox(height: 3),
-                        Row(mainAxisSize: MainAxisSize.min, children: [
-                          for (var k = 0; k < math.min(3, load[i]); k++)
-                            Container(width: 4, height: 4, margin: const EdgeInsets.symmetric(horizontal: 1), decoration: BoxDecoration(color: on ? (w.dark ? w.accent : Colors.white) : ink, shape: BoxShape.circle)),
-                          if (load[i] == 0) const SizedBox(height: 4),
-                        ]),
+          ),
+          const SizedBox(height: 6),
+          Row(children: [
+            for (var i = 0; i < 7; i++)
+              Expanded(
+                child: Container(
+                  height: 58,
+                  decoration: BoxDecoration(color: week[i] == day ? w.card : null, borderRadius: BorderRadius.circular(14)),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Text(toBeginningOfSentenceCase(DateFormat('EEE', Lang.code).format(week[i]).replaceAll('.', '')), style: w.t(10.5, c: week[i] == day ? w.fg : w.soft)),
+                    Text('${week[i].day}', style: w.t(17, w: week[i] == day ? FontWeight.w700 : FontWeight.w500, c: week[i].isBefore(day) ? w.soft : w.fg)),
+                    const SizedBox(height: 3),
+                    SizedBox(
+                      height: 4,
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        for (var k = 0; k < math.min(3, load[i]); k++)
+                          Container(width: 4, height: 4, margin: const EdgeInsets.symmetric(horizontal: 1), decoration: BoxDecoration(color: week[i] == day ? (w.dark ? Dk.red : Lt.red) : w.soft, shape: BoxShape.circle)),
                       ]),
-                    );
-                  }),
+                    ),
+                  ]),
                 ),
-            ]),
-            const Spacer(),
-            _chunk(
-              w,
-              r: 14,
-              child: next.isEmpty
-                  ? Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Text(tr('Nothing scheduled this week', 'Nada con hora esta semana'), style: w.t(12, c: w.cardSoft)))
-                  : Column(children: [
-                      for (final (at, title, c) in next.take(2))
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 2),
-                          child: Row(children: [
-                            Container(width: 4, height: 15, decoration: BoxDecoration(color: HSVColor.fromColor(c).saturation < .15 ? w.cardSoft : c, borderRadius: BorderRadius.circular(2))),
-                            const SizedBox(width: 8),
-                            Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: w.t(12.5, c: w.cardFg))),
-                            const SizedBox(width: 6),
-                            Text(dateOnly(at) == day ? _hm(at) : '${DateFormat('EEE', Lang.code).format(at).replaceAll('.', '')} ${_hm(at)}', style: w.t(11, c: w.cardSoft)),
-                          ]),
-                        ),
-                    ]),
-            ),
+              ),
           ]),
-        ),
-      ]),
+          const Spacer(),
+          if (next.isEmpty)
+            Padding(padding: const EdgeInsets.fromLTRB(6, 0, 6, 8), child: Text(tr('Nothing with a time this week.', 'Nada con hora esta semana.'), style: w.t(13, c: w.soft))),
+          for (final (at, title, c) in next.take(2))
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: SizedBox(
+                height: 24,
+                child: Row(children: [
+                  Container(width: 7, height: 7, decoration: BoxDecoration(color: HSVColor.fromColor(c).saturation < .15 ? w.soft : c, shape: BoxShape.circle)),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: w.t(13.5))),
+                  const SizedBox(width: 8),
+                  Text(dateOnly(at) == day ? _hm(at) : '${toBeginningOfSentenceCase(DateFormat('EEE', Lang.code).format(at).replaceAll('.', ''))} ${_hm(at)}', style: w.t(12, c: w.soft)),
+                ]),
+              ),
+            ),
+        ]),
+      ),
     );
   }
 }
@@ -695,24 +573,23 @@ class _FocusW extends StatelessWidget {
     final min = s.focusMinutesOn(day);
     final goal = math.max(1, s.setting('focusGoal', 120));
     final v = min / goal;
-    final met = v >= 1;
     final w = _theme(context);
     return _Scene(
       w: w,
-      confetti: met,
       child: Stack(children: [
-        _at(w, left: -4, bottom: -16, child: _tiqo(w, met ? TiqoMood.dance : (min > 0 ? TiqoMood.focus : TiqoMood.stretch), 112)),
         Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 12, 10),
+          padding: const EdgeInsets.fromLTRB(16, 15, 16, 14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Focus', style: w.t(11.5, c: w.soft)),
-            Text(min >= 60 ? '${min ~/ 60} h ${min % 60}' : '$min min', style: w.big(27)),
-            const SizedBox(height: 6),
-            SizedBox(width: 96, child: _bar(w, v, h: 7)),
-            const SizedBox(height: 4),
-            Text(met ? tr('Goal reached!', '¡Meta cumplida!') : tr('Goal: ${goal >= 60 ? '${goal ~/ 60} h' : '$goal min'}', 'Meta: ${goal >= 60 ? '${goal ~/ 60} h' : '$goal min'}'), style: w.t(10.5, c: w.soft)),
+            Text('Focus', style: w.t(14, w: FontWeight.w600)),
+            const SizedBox(height: 12),
+            DotMatrixText(text: '${min ~/ 60}:${(min % 60).toString().padLeft(2, '0')}', on: w.fg, off: w.fg.withValues(alpha: .1)),
+            const SizedBox(height: 10),
+            SizedBox(width: double.infinity, height: 5, child: CustomPaint(painter: _Dots(v, 16, w.dark ? Dk.blue : Lt.blue, w.faint))),
             const Spacer(),
-            Align(alignment: Alignment.bottomRight, child: _round(w, Ic.play, 42)),
+            Row(children: [
+              Expanded(child: Text(v >= 1 ? tr('Goal reached', 'Meta cumplida') : tr('of ${studyTime(goal)}', 'de ${studyTime(goal)}'), maxLines: 2, style: w.t(13, c: w.soft))),
+              _round(w, IcF.play, 40),
+            ]),
           ]),
         ),
       ]),
@@ -728,45 +605,55 @@ class _CountdownW extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppState.instance;
     final list = s.countdowns.values.where((c) => !c.nextDate(day).isBefore(day)).toList()..sort((a, b) => a.nextDate(day).compareTo(b.nextDate(day)));
+    final w = _theme(context);
     if (list.isEmpty) {
-      final w = _theme(context);
       return _Scene(
         w: w,
         child: Stack(children: [
-          _at(w, right: -10, bottom: -18, child: _tiqo(w, TiqoMood.sleep, 106)),
+          Positioned(right: 8, bottom: -7, child: _tiqo(TiqoMood.sleep, 80)),
           Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(tr('No dates', 'Sin fechas'), style: w.big(20)),
               const SizedBox(height: 3),
-              SizedBox(width: 96, child: Text(tr('Add a trip or a birthday', 'Apunta un viaje o un cumple'), style: w.t(11.5, c: w.soft))),
+              Text(tr('Add a trip or a birthday.', 'Apunta un viaje o un cumple.'), style: w.t(13, c: w.soft, h: 1.3)),
             ]),
           ),
         ]),
       );
     }
-    final c = list.first;
-    final n = c.nextDate(day).difference(day).inDays;
-    final w = _theme(context);
+    final c = list.first, at = c.nextDate(day);
+    final n = calDays(day, at);
+    final ink = Color(c.color);
     return _Scene(
       w: w,
-      confetti: n == 0,
-      child: Stack(children: [
-        _at(w, right: -16, bottom: -16, child: _tiqo(w, n == 0 ? TiqoMood.dance : (n <= 7 ? TiqoMood.happy : TiqoMood.look), 98, flip: true)),
-        Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Glyph(c.emoji, size: 17, color: w.fg),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (w.inv) const SizedBox(height: 16) else SizedBox(height: 44, child: CountCover(c: c)),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 11, 16, 14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Glyph(c.emoji, size: 16, color: w.inv ? w.fg : ink),
+                const SizedBox(width: 7),
+                Expanded(child: Text(c.title.isEmpty ? tr('Untitled', 'Sin título') : c.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: w.t(14, w: FontWeight.w600))),
+              ]),
               const Spacer(),
-              if (list.length > 1) Text('+${list.length - 1}', style: w.t(11, w: FontWeight.w900, c: w.soft)),
+              Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                Text(n == 0 ? tr('Today', 'Hoy') : '$n', style: w.big(n == 0 ? 34 : 42, h: 1)),
+                const SizedBox(width: 8),
+                if (n > 0)
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(n == 1 ? tr('day', 'día') : tr('days', 'días'), style: w.t(12.5, w: FontWeight.w600)),
+                      Text(DateFormat(Lang.es ? 'd MMM' : 'MMM d', Lang.code).format(at).replaceAll('.', ''), maxLines: 1, style: w.t(12, c: w.soft)),
+                    ]),
+                  ),
+              ]),
+              const Spacer(),
+              SizedBox(width: double.infinity, height: 5, child: CustomPaint(painter: _Dots(math.min(1, n / 14), 14, w.inv ? w.fg : ink, w.faint))),
             ]),
-            const SizedBox(height: 4),
-            Text(n == 0 ? tr('Today!', '¡Hoy!') : '$n', style: w.big(n == 0 ? 34 : (n > 99 ? 40 : 50), h: 1)),
-            Text(n == 0 ? tr('It\'s the day', 'Es el día') : (n == 1 ? tr('day', 'día') : tr('days', 'días')), style: w.t(13, w: FontWeight.w900, c: w.soft)),
-            const Spacer(),
-            SizedBox(width: 84, child: Text(c.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: w.t(13, w: FontWeight.w900, h: 1.15))),
-          ]),
+          ),
         ),
       ]),
     );
@@ -803,7 +690,11 @@ class _GalleryItem extends StatelessWidget {
         final scale = math.min(1.0, c.maxWidth / size.width);
         return Align(
           alignment: size.width < 200 ? Alignment.centerLeft : Alignment.center,
-          child: IgnorePointer(child: SizedBox(width: size.width * scale, height: size.height * scale, child: FittedBox(child: HomeWidgets.preview(kind)))),
+          child: ExcludeSemantics(
+            child: IgnorePointer(
+              child: TickerMode(enabled: false, child: SizedBox(width: size.width * scale, height: size.height * scale, child: FittedBox(child: HomeWidgets.preview(kind)))),
+            ),
+          ),
         );
       }),
       const SizedBox(height: 10),
@@ -917,7 +808,7 @@ class _SetupPageState extends State<_SetupPage> {
                     ),
                     padding: const EdgeInsets.all(18),
                     alignment: Alignment.center,
-                    child: FittedBox(child: HomeWidgets.preview(k, style: _style)),
+                    child: TickerMode(enabled: false, child: FittedBox(child: HomeWidgets.preview(k, style: _style))),
                   ),
                 ),
                 Expanded(
