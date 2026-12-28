@@ -63,6 +63,7 @@ import 'lang.dart';
 import '../ui/library/library_view.dart';
 import '../ui/database/db_view.dart';
 import 'split_view.dart';
+import 'float_room.dart';
 import 'focus_island.dart';
 import 'go_strip.dart';
 import 'look.dart';
@@ -448,7 +449,7 @@ class _ShellState extends State<Shell> {
             reverseDuration: wide ? Mo.page : (reduceMotion ? Duration.zero : Mo.panel),
             switchInCurve: wide ? Curves.linear : const Interval(.3, 1, curve: Mo.enter),
             switchOutCurve: wide ? Curves.linear : const Interval(.7, 1, curve: Mo.exit),
-            layoutBuilder: (cur, prev) => Stack(fit: StackFit.expand, children: [...prev, ?cur]),
+            layoutBuilder: (cur, prev) => Stack(fit: StackFit.expand, clipBehavior: wide ? Clip.hardEdge : Clip.none, children: [...prev, ?cur]),
             transitionBuilder: (child, a) {
               final incoming = child.key == current;
               if (!wide) {
@@ -669,10 +670,17 @@ class _ShellState extends State<Shell> {
                   nav.dest == Dest.today ? const Sel.smart(SmartList.today) : (nav.dest == Dest.tasks ? nav.sel : const Sel.smart(SmartList.inbox)),
                 ),
               ),
-              child: SafeArea(
-                bottom: false,
-                child: Material(type: MaterialType.transparency, child: c.maxWidth < 600 ? content : FocusIsland.overDock(context, content)),
-              ),
+              child: Builder(builder: (context) {
+                final mq = MediaQuery.of(context), pad = mq.padding;
+                final top = c.maxWidth < 600 && pad.top >= 30 ? pad.top - 8 : pad.top;
+                return MediaQuery(
+                  data: mq.copyWith(padding: pad.copyWith(top: top)),
+                  child: TopRoom(height: top, child: SafeArea(
+                    bottom: false,
+                    child: Material(type: MaterialType.transparency, child: c.maxWidth < 600 ? content : FocusIsland.overDock(context, content)),
+                  )),
+                );
+              }),
             ),
           );
         },
