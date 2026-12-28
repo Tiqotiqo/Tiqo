@@ -578,7 +578,7 @@ void main() {
     s.setSetting('font', 'Inter');
     s.setSetting('textScale', 1.0);
     s.setSetting('focusBgScene', 'valley_river');
-    for (final face in ['ring', 'cards', 'plain', 'dots']) {
+    for (final face in ['brush', 'cards', 'plain', 'dots']) {
       s.setSetting('focusFace', face);
       Nav.instance.go(Dest.focus);
       await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));

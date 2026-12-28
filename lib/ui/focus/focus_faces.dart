@@ -18,10 +18,12 @@ import '../kit.dart';
 import 'dot_matrix.dart';
 import 'focus_art_clocks.dart';
 import 'focus_scene.dart';
-import 'focus_view.dart' show FocusController;
 import '../../app/lang.dart';
 
-String focusFace(AppState s) => s.setting<String>('focusFace', 'dots');
+String focusFace(AppState s) => switch (s.setting<String>('focusFace', 'dots')) {
+      'ring' || 'canvas' || 'day' => 'brush',
+      final f => f,
+    };
 
 String focusBg(AppState s) => focusSceneNow(s.setting<String>('focusBgScene', ''));
 
@@ -72,7 +74,7 @@ class FocusSceneScope extends StatelessWidget {
     context.watch<Vault>();
     final img = focusBgImage(s), art = focusPainting(focusBg(s));
     return SceneScope(
-      image: img == null ? null : (art == null ? ResizeImage(img, width: 1920, policy: ResizeImagePolicy.fit) : sceneImage(art)),
+      image: img == null ? null : (art == null ? ResizeImage(img, width: 3840, policy: ResizeImagePolicy.fit) : sceneImage(art)),
       focus: art?.focus ?? const Offset(.5, .5),
       dim: s.setting('focusBgDim', .5),
       child: child,
@@ -99,82 +101,10 @@ class FocusBackdrop extends StatelessWidget {
                 duration: Mo.slow,
                 child: art == null ? Image(image: light.image, fit: BoxFit.cover, gaplessPlayback: true) : LivingPainting(painting: art),
               ),
-              if (light.least > .01) ColoredBox(color: Color.fromRGBO(0, 0, 0, light.least)),
               const SceneShadeLayer(),
             ]),
     );
   }
-}
-
-class RingFace extends StatelessWidget {
-  const RingFace({super.key, required this.text, required this.progress, required this.color, required this.on, required this.track, this.limit = 340});
-  final String text;
-  final double progress;
-  final Color color;
-  final Color on;
-  final Color track;
-  final double limit;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
-        final d = min(c.maxWidth.isFinite ? c.maxWidth : limit, limit);
-        return SizedBox(
-          width: d,
-          height: d,
-          child: Stack(alignment: Alignment.center, children: [
-            TweenAnimationBuilder<double>(
-              tween: Tween(end: progress.clamp(0, 1)),
-              duration: const Duration(milliseconds: 600),
-              curve: Mo.settle,
-              builder: (_, v, _) => CustomPaint(size: Size.square(d), painter: _Ring(v, color, track, d * .05)),
-            ),
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: d * .16),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(text,
-                    style: TextStyle(fontSize: d * .2, fontWeight: FontWeight.w500, color: on, letterSpacing: -2, fontFeatures: const [FontFeature.tabularFigures()])),
-              ),
-            ),
-          ]),
-        );
-      });
-}
-
-class _Ring extends CustomPainter {
-  _Ring(this.v, this.color, this.track, this.stroke);
-  final double v;
-  final Color color;
-  final Color track;
-  final double stroke;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final c = size.center(Offset.zero);
-    final r = size.width / 2 - stroke;
-    canvas.drawCircle(
-        c,
-        r,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = stroke
-          ..color = track);
-    final rect = Rect.fromCircle(center: c, radius: r);
-    if (v <= 0) return;
-    canvas.drawArc(
-        rect,
-        -pi / 2,
-        2 * pi * v,
-        false,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = stroke
-          ..strokeCap = StrokeCap.round
-          ..color = color);
-  }
-
-  @override
-  bool shouldRepaint(_Ring o) => o.v != v || o.color != color || o.track != track || o.stroke != stroke;
 }
 
 class CardsFace extends StatelessWidget {
@@ -321,19 +251,16 @@ class PlainFace extends StatelessWidget {
       );
 }
 
-final focusArtFaces = [('canvas', tr('Canvas', 'Lienzo')), ('day', tr('One day', 'Un día')), ('brush', tr('Brush', 'Pincel'))];
+bool faceTells(String face) => face == 'brush';
 
-bool faceTells(String face) => face == 'ring' || focusArtFaces.any((f) => f.$1 == face);
+FocusPainting todayPainting(DateTime now) => focusPaintings[calDays(DateTime(2026), now) % focusPaintings.length];
 
-FocusPainting canvasPainting(AppState s, int session) => focusPainting(focusBg(s)) ?? focusPaintings[(calDays(DateTime(2026), DateTime.now()) + session) % focusPaintings.length];
-
-final focusFaces = [...focusArtFaces, ('dots', tr('Dots', 'Puntos')), ('ring', tr('Ring', 'Anillo')), ('cards', tr('Cards', 'Tarjetas')), ('plain', 'Simple')];
+final focusFaces = [('dots', tr('Dots', 'Puntos')), ('brush', tr('Brush', 'Pincel')), ('cards', tr('Cards', 'Tarjetas')), ('plain', 'Simple')];
 
 Widget focusFacePreview(String face, Color color) => switch (face) {
-      'ring' => RingFace(text: '24:59', progress: .35, color: color, on: C.text, track: C.text.withValues(alpha: .09), limit: 200),
       'cards' => CardsFace(text: '24:59', dark: !C.light, limit: 300),
       'plain' => PlainFace(text: '24:59', on: C.text),
-      'canvas' || 'day' || 'brush' => ArtFace(face: face, text: '09:59', progress: face == 'brush' ? .82 : .6, color: color, on: C.text, track: C.text.withValues(alpha: .09), painting: canvasPainting(AppState.instance, FocusController.instance.cycle), maxWidth: 300, maxHeight: 200),
+      'brush' => BrushFace(text: '24:59', progress: .82, color: color, on: C.text, track: C.text.withValues(alpha: .09), size: 200),
       _ => DotMatrixText(text: '24:59', on: C.text, off: C.text.withValues(alpha: .06)),
     };
 
@@ -411,10 +338,8 @@ Future<void> editFocusLook(BuildContext context) => showSqDialog<void>(
             const SizedBox(height: 2),
             Text(tr('How time looks while you focus.', 'Cómo se ve el tiempo mientras te concentras.'), style: TextStyle(fontSize: Fs.sm, color: C.faint)),
             const SizedBox(height: Sp.md),
-            for (final (r, list) in [focusArtFaces, focusFaces.sublist(focusArtFaces.length)].indexed) ...[
-              if (r > 0) const SizedBox(height: Sp.md),
               Row(children: [
-                for (final (i, (face, name)) in list.indexed) ...[
+                for (final (i, (face, name)) in focusFaces.indexed) ...[
                   if (i > 0) const SizedBox(width: Sp.sm),
                   Expanded(
                     child: Hover(
@@ -425,14 +350,14 @@ Future<void> editFocusLook(BuildContext context) => showSqDialog<void>(
                         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                           AnimatedContainer(
                             duration: Mo.fast,
-                            height: r == 0 ? 116 : 74,
+                            height: 74,
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
                               color: C.s3,
                               borderRadius: BorderRadius.circular(R.md),
                               border: Border.all(color: on ? C.text : (h ? C.lineStrong : C.line), width: on ? 2 : 1),
                             ),
-                            child: IgnorePointer(child: FittedBox(child: SizedBox(width: r == 0 ? 260 : 300, height: faceTells(face) ? 200 : 140, child: Center(child: focusFacePreview(face, accent))))),
+                            child: IgnorePointer(child: FittedBox(child: SizedBox(width: 300, height: faceTells(face) ? 200 : 140, child: Center(child: focusFacePreview(face, accent))))),
                           ),
                           const SizedBox(height: 6),
                           Text(name, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.xs, color: on ? C.text : C.faint, fontWeight: FontWeight.w500)),
@@ -442,7 +367,6 @@ Future<void> editFocusLook(BuildContext context) => showSqDialog<void>(
                   ),
                 ],
               ]),
-            ],
             const SizedBox(height: Sp.xl),
             Text(tr('Background', 'Fondo'), style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.muted)),
             const SizedBox(height: Sp.md),

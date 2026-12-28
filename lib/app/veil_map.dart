@@ -6,8 +6,13 @@ import 'package:flutter/painting.dart';
 
 double veilLimit({required bool light, required bool panel, required double show}) {
   final t = show.clamp(0.0, 1.0);
-  if (light) return panel ? .95 - .13 * t : .91 - .10 * t;
-  return panel ? .12 + .12 * t : .17 + .085 * t;
+  if (t > .5) {
+    final k = (t - .5) * 2;
+    return light ? .81 - .12 * k : .255 + .08 * k;
+  }
+  final k = t * 2;
+  if (light) return panel ? .95 - .13 * k : .91 - .10 * k;
+  return panel ? .12 + .12 * k : .17 + .085 * k;
 }
 
 double _lin(double v) => v <= .04045 ? v / 12.92 : pow((v + .055) / 1.055, 2.4).toDouble();
@@ -81,7 +86,7 @@ class VeilMap {
     }
 
     double mean(Iterable<double> v) => v.reduce((a, b) => a + b) / v.length;
-    final soft = pass(pass(pass(tile, 3, (v) => v.reduce(max)), 2, mean), 1, mean);
+    final soft = pass(pass(pass(tile, 2, (v) => v.reduce(max)), 1, mean), 1, mean);
     double on(int c, int r) => soft[r.clamp(0, rows - 1) * cols + c.clamp(0, cols - 1)];
     if (_needs.length > 3) _needs.remove(_needs.keys.first);
     return _needs[key] = [for (var r = 0; r <= rows; r++) for (var c = 0; c <= cols; c++) max(max(on(c - 1, r - 1), on(c, r - 1)), max(on(c - 1, r), on(c, r)))];

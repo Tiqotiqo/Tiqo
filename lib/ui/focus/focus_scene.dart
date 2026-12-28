@@ -2,34 +2,42 @@ import 'dart:async';
 import 'dart:math';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/lang.dart';
+import '../../app/float_room.dart';
+import '../../app/tokens.dart';
 import '../../app/veil_map.dart';
+import '../../app/wallpaper.dart' show coverPixels;
 import '../../data/app_state.dart';
 import 'focus_view.dart' show FocusController;
 
 class FocusPainting {
-  const FocusPainting(this.id, this.name, this.title, this.author, this.year, this.museum, this.focus);
+  const FocusPainting(this.id, this.name, this.title, this.author, this.year, this.museum, this.focus, this.ratio);
   final String id, name, title, author, year, museum;
   final Offset focus;
+
+  final double ratio;
   String get asset => 'assets/focus/$id.webp';
+
+  String get large => 'assets/focus4k/$id.webp';
   String get move => 'assets/focus/${id}_move.webp';
 }
 
 const _nga = 'National Gallery of Art, Washington';
 
 List<FocusPainting> get focusPaintings => [
-      FocusPainting('moonlight', tr('Moonlight', 'Claro de luna'), 'Moonlight', 'Claude-Joseph Vernet', '1772', _nga, const Offset(.5, .62)),
-      FocusPainting('wheat', tr('Wheat field', 'Trigal'), 'Wheat Field with Cypresses', 'Vincent van Gogh', '1889', 'The Metropolitan Museum of Art, New York', const Offset(.72, .45)),
-      FocusPainting('river', tr('River of light', 'Río de luz'), 'El Rio de Luz (The River of Light)', 'Frederic Edwin Church', '1877', _nga, const Offset(.68, .5)),
-      FocusPainting('footbridge', tr('Water lilies', 'Nenúfares'), 'The Japanese Footbridge', 'Claude Monet', '1899', _nga, const Offset(.5, .4)),
-      FocusPainting('seine', tr('The Seine', 'El Sena'), 'The Seine at Giverny', 'Claude Monet', '1897', _nga, const Offset(.7, .5)),
-      FocusPainting('keelmen', tr('Harbor', 'Puerto'), 'Keelmen Heaving in Coals by Moonlight', 'J. M. W. Turner', '1835', _nga, const Offset(.42, .5)),
-      FocusPainting('bridge', tr('Fog', 'Niebla'), 'Waterloo Bridge, London, at Sunset', 'Claude Monet', '1904', _nga, const Offset(.4, .55)),
-      FocusPainting('sea', tr('Open sea', 'Mar bravo'), 'The Much Resounding Sea', 'Thomas Moran', '1884', _nga, const Offset(.36, .5)),
+      FocusPainting('moonlight', tr('Moonlight', 'Claro de luna'), 'Moonlight', 'Claude-Joseph Vernet', '1772', _nga, const Offset(.5, .62), 1.445),
+      FocusPainting('wheat', tr('Wheat field', 'Trigal'), 'Wheat Field with Cypresses', 'Vincent van Gogh', '1889', 'The Metropolitan Museum of Art, New York', const Offset(.72, .45), 1.259),
+      FocusPainting('river', tr('River of light', 'Río de luz'), 'El Rio de Luz (The River of Light)', 'Frederic Edwin Church', '1877', _nga, const Offset(.68, .5), 1.558),
+      FocusPainting('footbridge', tr('Water lilies', 'Nenúfares'), 'The Japanese Footbridge', 'Claude Monet', '1899', _nga, const Offset(.5, .4), 1.244),
+      FocusPainting('seine', tr('The Seine', 'El Sena'), 'The Seine at Giverny', 'Claude Monet', '1897', _nga, const Offset(.7, .5), 1.242),
+      FocusPainting('keelmen', tr('Harbor', 'Puerto'), 'Keelmen Heaving in Coals by Moonlight', 'J. M. W. Turner', '1835', _nga, const Offset(.42, .5), 1.352),
+      FocusPainting('bridge', tr('Fog', 'Niebla'), 'Waterloo Bridge, London, at Sunset', 'Claude Monet', '1904', _nga, const Offset(.4, .55), 1.427),
+      FocusPainting('sea', tr('Open sea', 'Mar bravo'), 'The Much Resounding Sea', 'Thomas Moran', '1884', _nga, const Offset(.36, .5), 2.554),
     ];
 
 const _before = {
@@ -191,7 +199,9 @@ class _LivingPaintingState extends State<LivingPainting> {
   }
 }
 
-ImageProvider sceneImage(FocusPainting p) => ResizeImage(AssetImage(p.asset), width: 1920, policy: ResizeImagePolicy.fit);
+ImageProvider sceneImage(FocusPainting p) => ResizeImage(AssetImage(_desk ? p.large : p.asset), width: coverPixels(p.ratio), policy: ResizeImagePolicy.fit);
+
+bool get _desk => const {TargetPlatform.linux, TargetPlatform.windows, TargetPlatform.macOS}.contains(defaultTargetPlatform);
 
 class _LivingPainter extends CustomPainter {
   _LivingPainter(this.art, this.move, this.shader, this.clock, this.focus) : super(repaint: clock);
@@ -255,21 +265,28 @@ class SceneLight {
 
   double get least => .6 * _k * _k * _k;
 
-  double under(Rect r, Size size, {required bool big}) {
-    final limit = .39 - .3 * _k * _k * _k + (big ? .14 : 0), m = map;
-    if (!ready) return 0;
+  double veil(Size size, double up) {
+    if (!ready) return least;
+    var need = least;
+    for (final r in _shades.at.values) {
+      if (r.width > 2 && r.height > 2) need = max(need, _under(r.translate(0, up), size));
+    }
+    return need;
+  }
+
+  double _under(Rect r, Size size) {
+    const limit = .56;
+    final m = map;
     if (m == null) return veilOver(Colors.white, Colors.black, limit, light: false);
     final at = sceneBox(size, w, h, focus);
     int cell(double v, double from, double len, int n) => ((v - from) / len * n).floor().clamp(0, n - 1);
     final x0 = cell(r.left, at.left, at.width, VeilMap.cols), x1 = cell(r.right, at.left, at.width, VeilMap.cols);
     final y0 = cell(r.top, at.top, at.height, VeilMap.rows), y1 = cell(r.bottom, at.top, at.height, VeilMap.rows);
-    var need = 0.0;
-    for (var y = y0; y <= y1; y++) {
-      for (var x = x0; x <= x1; x++) {
-        need = max(need, veilOver(m.high[y * VeilMap.cols + x], Colors.black, limit, light: false));
-      }
-    }
-    return need;
+    final needs = [
+      for (var y = y0; y <= y1; y++)
+        for (var x = x0; x <= x1; x++) veilOver(m.high[y * VeilMap.cols + x], Colors.black, limit, light: false),
+    ]..sort();
+    return needs[((needs.length - 1) * .9).ceil()];
   }
 
   bool same(SceneLight o) => o.image == image && o.map == map && o.focus == focus && o.dim == dim && o.ready == ready;
@@ -352,45 +369,38 @@ class _SceneScopeState extends State<SceneScope> {
       );
 }
 
-class SceneShade extends SingleChildRenderObjectWidget {
-  const SceneShade({super.key, this.big = false, this.thin = false, required Widget super.child});
+const sceneGlow = [Shadow(color: Color(0x8C000000), blurRadius: 14), Shadow(color: Color(0x73000000), blurRadius: 3)];
 
-  final bool big;
-
-  final bool thin;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) => _RenderShade(SceneScope.of(context), big, thin);
+class SceneShade extends StatelessWidget {
+  const SceneShade({super.key, required this.child});
+  final Widget child;
 
   @override
-  void updateRenderObject(BuildContext context, covariant RenderObject renderObject) => (renderObject as _RenderShade)
-    ..light = SceneScope.of(context)
-    ..big = big
-    ..thin = thin;
+  Widget build(BuildContext context) {
+    final l = SceneScope.of(context);
+    return _Spot(light: l, child: DefaultTextStyle.merge(style: TextStyle(shadows: l == null ? null : sceneGlow), child: child));
+  }
+}
+
+class _Spot extends SingleChildRenderObjectWidget {
+  const _Spot({required this.light, required Widget super.child});
+  final SceneLight? light;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderShade(light);
+
+  @override
+  void updateRenderObject(BuildContext context, covariant RenderObject renderObject) => (renderObject as _RenderShade).light = light;
 }
 
 class _RenderShade extends RenderProxyBox {
-  _RenderShade(this._light, this._big, this._thin);
-
-  bool _thin;
-  set thin(bool v) {
-    if (v == _thin) return;
-    _thin = v;
-    markNeedsPaint();
-  }
+  _RenderShade(this._light);
 
   SceneLight? _light;
   set light(SceneLight? v) {
     if (v == _light) return;
     _light?._shades.remove(this);
     _light = v;
-    markNeedsPaint();
-  }
-
-  bool _big;
-  set big(bool v) {
-    if (v == _big) return;
-    _big = v;
     markNeedsPaint();
   }
 
@@ -448,40 +458,17 @@ class SceneShadeLayer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = SceneScope.of(context);
-    return l == null ? const SizedBox.expand() : RepaintBoundary(child: CustomPaint(size: Size.infinite, painter: _ShadePainter(l)));
+    if (l == null) return const SizedBox.expand();
+    final up = (MediaQuery.maybeSizeOf(context)?.width ?? 600) < 600 ? TopRoom.of(context) : 0.0;
+    return LayoutBuilder(
+      builder: (_, c) => ListenableBuilder(
+        listenable: l._shades,
+        builder: (_, _) => TweenAnimationBuilder<double>(
+          tween: Tween(end: l.veil(c.biggest, up)),
+          duration: Mo.slow,
+          builder: (_, a, _) => a < .01 ? const SizedBox.expand() : ColoredBox(color: Color.fromRGBO(0, 0, 0, a), child: const SizedBox.expand()),
+        ),
+      ),
+    );
   }
-}
-
-class _ShadePainter extends CustomPainter {
-  _ShadePainter(this.light) : super(repaint: light._shades);
-  final SceneLight light;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.clipRect(Offset.zero & size);
-    for (final MapEntry(key: s, value: r) in light._shades.at.entries) {
-      if (r.width < 2 || r.height < 2) continue;
-      if (!light.ready) continue;
-      if (s._big) {
-        final a = light.under(r, size, big: !s._thin);
-        if (a < .02) continue;
-        final soft = (r.shortestSide * .3).clamp(24.0, 64.0), wide = r.inflate(soft);
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(wide, Radius.circular(wide.shortestSide / 2)),
-          Paint()
-            ..color = Color.fromRGBO(0, 0, 0, min(1, a / .84))
-            ..maskFilter = MaskFilter.blur(BlurStyle.normal, soft),
-        );
-        continue;
-      }
-      final pill = Rect.fromLTRB(r.left - 14, r.top - 7, r.right + 14, r.bottom + 7);
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(pill, Radius.circular(min(pill.shortestSide / 2, 18))),
-        Paint()..color = Color.fromRGBO(0, 0, 0, max(.42, light.under(pill, size, big: false))),
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_ShadePainter o) => o.light != light;
 }

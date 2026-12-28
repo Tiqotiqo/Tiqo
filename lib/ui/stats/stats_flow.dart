@@ -105,17 +105,20 @@ class _FlowChartState extends State<FlowChart> {
   Widget build(BuildContext context) {
     final d = widget.data;
     if (d.total == 0) {
-      return SizedBox(
-        height: widget.height,
-        child: Center(child: widget.empty ?? Text(tr('Nothing in this period yet', 'Aún no hay nada en este periodo'), style: TextStyle(fontSize: Fs.md, color: C.faint, fontWeight: FontWeight.w500))),
-      );
+      final phone = MediaQuery.sizeOf(context).width < 600;
+      final note = widget.empty ?? Text(tr('What you finish will show up here', 'Lo que acabes saldrá aquí'), textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.md, color: C.faint, fontWeight: FontWeight.w500));
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SizedBox(height: phone ? 72 : 120, child: CustomPaint(painter: _Nothing(d.cols, C.ghost))),
+        const SizedBox(height: Sp.lg),
+        Center(child: note),
+      ]);
     }
     final at = _at;
     final diff = d.total - d.totalBefore;
-    final gone = diff == 0 || d.totalBefore == 0 ? null : d.amount(diff.abs());
+    final gone = diff == 0 || d.totalBefore == 0 ? null : (d.minutes ? d.amount(diff.abs()) : '${diff.abs()}');
     final (big, small) = at >= 0
         ? (d.amount(d.col(at)), '${d.label(at)}${d.before[at] > 0 ? tr(' · ${d.amount(d.before[at])} the time before', ' · ${d.amount(d.before[at])} la vez anterior') : ''}')
-        : (d.amount(d.total), d.totalBefore == 0 ? tr('In total', 'En total') : (gone == null ? tr('Same as ${widget.vs}', 'Igual que ${widget.vs}') : tr('$gone ${diff > 0 ? 'more' : 'less'} than ${widget.vs}', '$gone ${diff > 0 ? 'más' : 'menos'} que ${widget.vs}')));
+        : (d.amount(d.total), d.totalBefore == 0 ? tr('In total', 'En total') : (gone == null ? tr('Same as ${widget.vs}', 'Igual que ${widget.vs}') : tr('$gone ${diff > 0 ? 'more' : (d.minutes ? 'less' : 'fewer')} than ${widget.vs}', '$gone ${diff > 0 ? 'más' : 'menos'} que ${widget.vs}')));
     final shown = d.order.take(6).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
@@ -150,10 +153,30 @@ class _FlowChartState extends State<FlowChart> {
             onExit: (_) => setState(() => _only = -1),
             child: _Key(color: pigment(d.tones[k]), name: d.names[k], value: d.minutes ? statTime(at >= 0 ? d.values[at][k] ?? 0 : d.totals[k]) : '${at >= 0 ? d.values[at][k] ?? 0 : d.totals[k]}'),
           ),
-        if (d.totalBefore > 0) _Key(name: widget.vs, value: ''),
+        if (d.totalBefore > 0) _Key(name: '${widget.vs[0].toUpperCase()}${widget.vs.substring(1)}', value: ''),
       ]),
     ]);
   }
+}
+
+class _Nothing extends CustomPainter {
+  const _Nothing(this.cols, this.color);
+  final int cols;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final n = cols.clamp(7, 31), rows = (size.height / 18).floor(), p = Paint();
+    for (var y = 0; y < rows; y++) {
+      p.color = color.withValues(alpha: color.a * (.25 + .75 * (y + 1) / rows));
+      for (var x = 0; x < n; x++) {
+        canvas.drawCircle(Offset(size.width * (x + .5) / n, size.height - 3 - (rows - 1 - y) * 18), 2.5, p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Nothing o) => o.cols != cols || o.color != color;
 }
 
 class _Key extends StatelessWidget {
@@ -296,14 +319,14 @@ class _RhythmChartState extends State<RhythmChart> {
     }
     const row = 28.0, side = 40.0;
     final a = _at;
-    final said = a == null ? widget.rest : tr('${_day(a.$1)} at ${a.$2}:00 · ${n[a.$1][a.$2]} done', '${_day(a.$1)} a las ${a.$2}:00 · ${n[a.$1][a.$2]} hechas');
+    final said = a == null ? widget.rest : tr('${_day(a.$1)} at ${a.$2}:00 · ${n[a.$1][a.$2]} done', '${_day(a.$1)} a ${a.$2 == 1 ? 'la' : 'las'} ${a.$2}:00 · ${n[a.$1][a.$2]} hechas');
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Stack(children: [
         for (final (t, on) in [(widget.rest, false), (said, true)])
           Opacity(opacity: on ? 1 : 0, child: ExcludeSemantics(excluding: !on, child: Text(t, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w500, color: C.muted, fontFeatures: _tab)))),
       ]),
-      const SizedBox(height: Sp.lg),
-      LayoutBuilder(builder: (context, c) {
+      if (widget.done.isNotEmpty) const SizedBox(height: Sp.lg),
+      if (widget.done.isNotEmpty) LayoutBuilder(builder: (context, c) {
         final u = (c.maxWidth - side) / (to - from);
         void hover(Offset p) {
           final h = from + ((p.dx - side) / u).floor(), d = (p.dy / row).floor();

@@ -58,7 +58,7 @@ abstract final class WindowGlass {
   }
 
   static void tones() {
-    final clear = _mode == GlassMode.clear, over = _mode == GlassMode.soft || (!clear && Wallpaper.instance.active);
+    final clear = _mode == GlassMode.clear || (_mode == GlassMode.solid && Wallpaper.instance.bright), over = _mode == GlassMode.soft || (!clear && Wallpaper.instance.active);
     if (clear == C.clear && over == C.over) return;
     C.clear = clear;
     C.over = over;

@@ -7,6 +7,7 @@ import '../../data/app_state.dart';
 import '../../mobile/m_quick.dart';
 import '../common.dart';
 import '../empty.dart';
+import '../focus/focus_art_clocks.dart' show DayArt;
 import '../kit.dart';
 
 class DayEmpty extends StatelessWidget {
@@ -22,7 +23,8 @@ class DayEmpty extends StatelessWidget {
       final hour = debugHour ?? DateTime.now().hour, early = isToday && hour >= 5 && hour < 18;
       return EmptyState(
         icon: Ic.sun,
-        scene: early ? EmptyScene.sail : EmptyScene.dusk,
+        scene: isToday ? null : EmptyScene.dusk,
+        art: isToday ? (w) => DayArt(progress: hour < 5 ? 1 : (hour - 5) / 19, width: w) : null,
         title: early ? tr("Today's list is done", 'Lo de hoy ya está') : (isToday ? tr('The day is done', 'El día está hecho') : tr('This day is done', 'Este día está hecho')),
         subtitle: early ? tr('The rest of the day is yours.', 'El resto del día es tuyo.') : (isToday ? tr('Rest. Anything else can wait until tomorrow.', 'Descansa. Lo demás puede esperar a mañana.') : null),
       );

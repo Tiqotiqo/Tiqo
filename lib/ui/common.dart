@@ -715,7 +715,9 @@ class _PressableState extends State<Pressable> {
 }
 
 class EmptyState extends StatelessWidget {
-  const EmptyState({super.key, required this.icon, required this.title, this.subtitle, this.action, this.scene});
+  const EmptyState({super.key, required this.icon, required this.title, this.subtitle, this.action, this.scene, this.art});
+
+  final Widget Function(double width)? art;
 
   final EmptyScene? scene;
 
@@ -730,8 +732,8 @@ class EmptyState extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, box) {
         final room = box.maxHeight.isFinite ? box.maxHeight - Sp.x2 * 2 - (subtitle != null ? 94 : 64) - (action != null ? 56 : 0) : double.infinity;
-        final art = min(big ? 256.0 : 208.0, room / EmptyArt.ratio);
-        final painted = art >= 112 && (scene ?? EmptyArt.sceneOf(icon)) != null;
+        final size = min(big ? 256.0 : 208.0, room / EmptyArt.ratio);
+        final painted = size >= 112 && (art != null || (scene ?? EmptyArt.sceneOf(icon)) != null);
         final pad = box.maxHeight.isFinite && box.maxHeight < 320 ? Sp.md : Sp.x2;
         return Center(
           child: Entrance(
@@ -742,7 +744,7 @@ class EmptyState extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (painted) ...[EmptyArt(icon: icon, scene: scene, size: art), const SizedBox(height: Sp.xl)],
+                    if (painted) ...[art == null ? EmptyArt(icon: icon, scene: scene, size: size) : ExcludeSemantics(child: PaintedBoard(child: art!(size))), const SizedBox(height: Sp.xl)],
                     Text(
                       title,
                       style: TextStyle(fontSize: big ? Fs.xl : Fs.lg, fontWeight: FontWeight.w600, color: C.text, letterSpacing: -.3),
