@@ -17,6 +17,9 @@ import '../../logic/study_now.dart';
 import '../../mobile/m_kit.dart' show M;
 import '../common.dart';
 import '../dots.dart';
+import '../empty.dart' show PaintedBoard;
+import '../focus/focus_art_clocks.dart' show CanvasArt;
+import '../focus/focus_faces.dart' show todayPainting;
 import '../kit.dart';
 import '../study/study_view.dart' show openStudy;
 import '../today/day_sentence.dart';
@@ -125,7 +128,7 @@ class _StatsViewState extends State<StatsView> with KeepsPlace {
                     constraints: const BoxConstraints(maxWidth: 1080),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       _Story(memo: memo, prev: _prev),
-                      const SizedBox(height: Sp.x3),
+                      SizedBox(height: wide ? Sp.x3 : Sp.lg),
                       Align(
                         alignment: Alignment.centerLeft,
                         child: SizedBox(
@@ -149,10 +152,11 @@ class _StatsViewState extends State<StatsView> with KeepsPlace {
                       ),
                       if (_focus && memo.next != null)
                         _Ask(memo.next!.why, tr('Study ${memo.next!.topic?.name ?? memo.next!.subject!.name}', 'Estudiar ${memo.next!.topic?.name ?? memo.next!.subject!.name}'), IcF.play, () => openStudy(memo.next!.subject!, topic: memo.next!.topic)),
+                      if (_focus) ...[const SizedBox(height: gap), _TodayPainting(wide: wide)],
                       const SizedBox(height: gap),
                       _Figures(wide: wide, items: [
                         (tr('Focus', 'Concentración'), statTime(st.focusTotal), memo.focusNote),
-                        (tr('On time', 'A tiempo'), onTime == null ? '–' : '$onTime %', memo.onTimeNote ?? tr('${st.onTime} of ${st.dated} with a date', '${st.onTime} de ${st.dated} con fecha')),
+                        (tr('On time', 'A tiempo'), onTime == null ? '–' : '$onTime %', memo.onTimeNote ?? (st.dated == 0 ? tr('Nothing with a date yet', 'Aún nada con fecha') : tr('${st.onTime} of ${st.dated} with a date', '${st.onTime} de ${st.dated} con fecha'))),
                         (tr('Streak', 'Racha'), '${st.streak} ${st.streak == 1 ? tr('day', 'día') : tr('days', 'días')}', st.streak > 0 && st.streak >= st.bestStreak ? tr('Your best so far', 'La mejor hasta ahora') : tr('Best: ${st.bestStreak}', 'Mejor: ${st.bestStreak}')),
                         (tr('Level ${st.level}', 'Nivel ${st.level}'), '${st.score}', tr('points so far', 'puntos ganados')),
                       ]),
@@ -161,7 +165,7 @@ class _StatsViewState extends State<StatsView> with KeepsPlace {
                         _Part(
                           title: tr('When do you get things done?', '¿Cuándo te cunde más?'),
                           action: st.done.isEmpty ? null : (tr('Start a session', 'Empezar una sesión'), IcF.play, () => Nav.instance.go(Dest.focus)),
-                          child: RhythmChart(done: st.done, rest: st.done.isEmpty ? tr('Complete tasks to see your rhythm.', 'Completa tareas para ver tu ritmo.') : tr('Mostly on ${_weekdays[st.bestWeekday]}s, around ${st.bestHour}:00.', 'Sobre todo los ${_weekdays[st.bestWeekday]}, hacia las ${st.bestHour}:00.') + memo.partOfDay),
+                          child: RhythmChart(done: st.done, rest: st.done.isEmpty ? tr('Complete tasks to see your rhythm.', 'Completa tareas para ver tu ritmo.') : tr('Mostly on ${_weekdays[st.bestWeekday]}s, around ${st.bestHour}:00.', 'Sobre todo los ${_weekdays[st.bestWeekday]}, hacia ${st.bestHour == 1 ? 'la' : 'las'} ${st.bestHour}:00.') + memo.partOfDay),
                         ),
                         _Part(
                           title: tr('Is your list shrinking?', '¿Se vacía tu lista?'),
@@ -423,13 +427,13 @@ class _Story extends StatelessWidget {
         if (n > 2) ...[
           grey(tr('Your best day is ', 'Tu mejor día es el ')),
           fact(Ic.calendar, _weekdays[st.bestWeekday]),
-          grey(tr(' and your best hour ', ' y tu mejor hora, las ')),
+          grey(tr(' and your best hour ', st.bestHour == 1 ? ' y tu mejor hora, la ' : ' y tu mejor hora, las ')),
           fact(Ic.clock, '${st.bestHour}:00'),
           grey('. '),
         ],
       ],
       if (st.overdue > 0) ...[
-        grey(tr('Still ', 'Te quedan ')),
+        grey(tr('Still ', st.overdue == 1 ? 'Te queda ' : 'Te quedan ')),
         fact(Ic.clockAlert, Lang.es ? '${st.overdue} ${st.overdue == 1 ? 'vencida' : 'vencidas'}' : '${st.overdue} overdue', tint: C.late, tap: () => Nav.instance.select(const Sel.smart(SmartList.today))),
         grey('.'),
       ],
@@ -465,6 +469,41 @@ class _Figures extends StatelessWidget {
 }
 
 Color? _onPage(BuildContext context) => C.light && MediaQuery.sizeOf(context).width < 600 ? M.card : null;
+
+class _TodayPainting extends StatelessWidget {
+  const _TodayPainting({required this.wide});
+  final bool wide;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppState.instance, now = DateTime.now(), today = dateOnly(now);
+    final goal = max(1, s.setting('focusGoal', 120));
+    final done = s.sessions.values.where((x) => dateOnly(x.start) == today).fold<int>(0, (a, x) => a + x.minutes);
+    final p = todayPainting(now), full = done >= goal;
+    final words = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Text(tr("Today's painting", 'El cuadro de hoy'), style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w700, letterSpacing: -.4, color: C.text)),
+      const SizedBox(height: Sp.sm),
+      Text(
+        full
+            ? tr('Finished, with ${statTime(done)} of focus. Tomorrow there is another one.', 'Terminado, con ${statTime(done)} de concentración. Mañana hay otro.')
+            : (done == 0
+                ? tr('A blank canvas. Every minute you focus adds brushstrokes, and it is finished at ${statTime(goal)}.', 'Un lienzo en blanco. Cada minuto que te concentras le da pinceladas, y se acaba a las ${statTime(goal)}.')
+                : tr('${statTime(done)} painted. ${statTime(goal - done)} more and it is finished.', '${statTime(done)} pintados. Con ${statTime(goal - done)} más está terminado.')),
+        style: TextStyle(fontSize: Fs.md, color: C.muted, height: 1.45, fontWeight: FontWeight.w500),
+      ),
+      const SizedBox(height: Sp.md),
+      Text('${p.title}\n${p.author}, ${p.year}', style: TextStyle(fontSize: Fs.sm, color: C.faint, height: 1.45, fontWeight: FontWeight.w500)),
+      if (!full) ...[
+        const SizedBox(height: Sp.lg),
+        Btn(tr('Keep painting', 'Seguir pintando'), icon: IcF.play, dense: true, fill: _onPage(context), onTap: () => Nav.instance.go(Dest.focus)),
+      ],
+    ]);
+    Widget art(double w) => PaintedBoard(child: CanvasArt(painting: p, progress: done / goal, width: w));
+    return LayoutBuilder(builder: (context, c) => wide
+        ? Row(children: [art(360), const SizedBox(width: Sp.x3), Expanded(child: words)])
+        : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [art(min(c.maxWidth - 4, 420)), const SizedBox(height: Sp.xl), words]));
+  }
+}
 
 class _Part extends StatelessWidget {
   const _Part({required this.title, required this.child, this.meta, this.action});
