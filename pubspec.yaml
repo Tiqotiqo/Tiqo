@@ -68,6 +68,8 @@ flutter:
     - assets/art/
     - path: assets/art4k/
       platforms: [linux, windows, macos]
+    - path: assets/focus4k/
+      platforms: [linux, windows, macos]
     - assets/empty/
   shaders:
     - shaders/painting.frag
