@@ -85,6 +85,8 @@ class Wallpaper extends ChangeNotifier {
   bool get picture => active && !system;
   double get show => _s.setting('bdShow', 1.0);
   double get soft => _s.setting('bdSoft', 0.0);
+
+  bool get bright => picture && show > .5;
   ui.Image? get shown => soft > 0 ? _soft ?? image : image;
   bool get hasImage => image != null && !system;
 
@@ -96,7 +98,7 @@ class Wallpaper extends ChangeNotifier {
         veil: C.light ? C.s2 : C.bg,
         limit: veilLimit(light: C.light, panel: panel, show: show),
         light: C.light,
-        least: .08,
+        least: bright ? 0 : .08,
       );
 
   bool get useAutoAccent => _s.setting('accentAuto', false);
@@ -343,7 +345,7 @@ class Wallpaper extends ChangeNotifier {
 
   Future<ui.Image?> _decode(Uint8List bytes, {int width = 3840}) async {
     try {
-      final codec = await ui.instantiateImageCodec(bytes, targetWidth: width, allowUpscaling: false);
+      final codec = await ui.instantiateImageCodecWithSize(await ui.ImmutableBuffer.fromUint8List(bytes), getTargetSize: (w, h) => ui.TargetImageSize(width: min(w, min(width, coverPixels(w / h)))));
       return (await codec.getNextFrame()).image;
     } catch (_) {
       return null;
@@ -403,6 +405,7 @@ class Wallpaper extends ChangeNotifier {
   void set(String key, Object value) {
     _s.setSetting(key, value);
     if (key == 'bdSoft') unawaited(_soften());
+    if (key == 'bdShow') WindowGlass.tones();
     if (key == 'accentAuto') _lend();
     if (key == 'windowGlass') unawaited(_load());
     notifyListeners();
@@ -412,6 +415,11 @@ class Wallpaper extends ChangeNotifier {
 Future<Uint8List?> readFileBytes(String path) async {
   if (kIsWeb) return null;
   return readNativeFile(path);
+}
+
+int coverPixels(double ratio) {
+  final s = WidgetsBinding.instance.platformDispatcher.displays.fold(Size.zero, (a, d) => Size(max(a.width, d.size.width), max(a.height, d.size.height)));
+  return s.isEmpty ? 3840 : max(s.width, s.height * ratio).ceil().clamp(640, 3840);
 }
 
 Size windowLogicalSize() {
